@@ -1,4 +1,4 @@
-import { AlertTriangle, FileDown, Plus, Trash2, Undo2 } from 'lucide-react'
+import { FileDown, Plus, Trash2, Undo2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { brl, dataBR } from '../lib/clt'
 import { salvarNoComputador } from '../lib/arquivos'
@@ -39,7 +39,6 @@ export function ErrosFuncionario({ f }: { f: Funcionario }) {
 
   /** Baixa a autorização de desconto já preenchida com o valor e o mês da folha */
   async function baixarAutorizacao(g: GrupoErros, mes: string) {
-    if (!g.pago && g.aConfirmar && !confirm(`A regra deste caso ainda está a confirmar com a empresa. ${explicacao(g)} Baixar o documento com ${brl(g.desconto)}?`)) return
     const m = modelosPadrao.find((x) => x.id === 'autorizacao-de-desconto')!
     try {
       const buf = await carregarModelo(m)
@@ -79,7 +78,7 @@ export function ErrosFuncionario({ f }: { f: Funcionario }) {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-4 py-3">
         <div>
           <p className="text-xs text-gray-500">
-            1 erro em 3 meses não desconta. Mais de um: desconta a soma dividida pela quantidade. Acima de <Oculto>{brl(LIMITE)}</Oculto>: desconta o que passar.
+            O 1º erro não é cobrado (acima de <Oculto>{brl(LIMITE)}</Oculto>, cobra o que passar). Do 2º em diante, cada um é cobrado com 10% de abatimento. A contagem só recomeça depois de 3 meses sem nenhum erro.
           </p>
         </div>
         <Botao variante="secundario" onClick={() => setLancando(true)}>
@@ -88,7 +87,7 @@ export function ErrosFuncionario({ f }: { f: Funcionario }) {
       </div>
 
       {pendentes.map((g) => (
-        <div key={g.inicio} className="flex flex-wrap items-center gap-3 border-b border-red-100 bg-red-50 px-4 py-3 text-sm">
+        <div key={g.erros[0].id} className="flex flex-wrap items-center gap-3 border-b border-red-100 bg-red-50 px-4 py-3 text-sm">
           <span className="mr-auto">
             <strong>Descontar <Oculto>{brl(g.desconto)}</Oculto></strong> na folha ({g.erros.length} {g.erros.length === 1 ? 'erro' : 'erros'} desde {dataBR(g.inicio)})
           </span>
@@ -106,18 +105,13 @@ export function ErrosFuncionario({ f }: { f: Funcionario }) {
       {grupos.length === 0 && <Vazio>Nenhum erro lançado.</Vazio>}
       <ul className="divide-y divide-gray-100">
         {grupos.map((g) => (
-          <li key={`${g.pago}-${g.inicio}`} className="px-4 py-3">
+          <li key={g.erros[0].id} className="px-4 py-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-medium">
                 {dataBR(g.inicio)} a {dataBR(g.fim)}
                 {g.aberto && <span className="ml-1 text-xs font-normal text-gray-500">(período em andamento)</span>}
               </span>
               <Selo cor={corDoGrupo(g)}>{aviso(g)}</Selo>
-              {g.aConfirmar && !g.pago && (
-                <Selo cor="amarelo">
-                  <AlertTriangle size={12} /> regra a confirmar
-                </Selo>
-              )}
               {g.pago && (
                 <span className="ml-auto flex gap-1">
                   <Botao variante="fantasma" className="px-2 py-1" onClick={() => baixarAutorizacao(g, (g.descontadoEm ?? hoje).slice(0, 7))} title="Baixar a autorização deste desconto">
@@ -225,14 +219,8 @@ function MarcarDescontado({ grupo, onFechar }: { grupo: GrupoErros | null; onFec
       <div className="space-y-4 p-5 text-sm">
         <p>
           Desconto de <strong><Oculto>{brl(grupo.desconto)}</Oculto></strong> referente a {grupo.erros.length} {grupo.erros.length === 1 ? 'erro' : 'erros'} desde {dataBR(grupo.inicio)}.
-          Depois disso, a contagem de 3 meses recomeça no próximo erro.
+          {grupo.aberto ? ` Erros novos até ${dataBR(grupo.fim)} continuam sendo cobrados.` : ''}
         </p>
-        {grupo.aConfirmar && (
-          <p className="rounded-lg bg-amber-50 p-3 text-amber-900">
-            <AlertTriangle size={14} className="mr-1 inline" />
-            {explicacao(grupo)}
-          </p>
-        )}
         <Campo rotulo="Descontado em (data da folha)">
           <Entrada type="date" value={data} onChange={(e) => setData(e.target.value)} />
         </Campo>

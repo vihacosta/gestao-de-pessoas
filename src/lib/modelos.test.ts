@@ -99,16 +99,15 @@ describe('modelos padrão', () => {
     expect(t).toContain('CPF: 111.222.333-44')
   })
 
-  it('acordo de desconto segue a política da planilha', async () => {
+  it('acordo de desconto: 1º erro não cobrado, os seguintes com 10% de abatimento', async () => {
     const m = modelosPadrao.find((x) => x.id === 'admissao-3-acordo-desconto')!
     const blob = preencher(ler(m.id), montarDados(m, { funcionarios: [completa], dataDoc: '2026-11-19', extras: {} }))
     const t = texto(await blob.arrayBuffer())
-    expect(t).toContain('dividindo o total pelo número de ocorrências')
-    expect(t).toContain('desconto de R$ 75,00')
+    expect(t).toContain('abatimento de 10% (dez por cento)')
+    expect(t).toContain('o desconto será de R$ 67,50')
     expect(t).toContain('o desconto será de R$ 150,00')
-    expect(t).toContain('o período de 3 (três) meses é reiniciado')
-    expect(t).not.toContain('primeira quebra será desconsiderada')
-    expect(t).not.toContain('10% de desconto')
+    expect(t).toContain('3 (três) meses seguidos sem nenhuma quebra ou erro')
+    expect(t).not.toContain('dividindo o total')
     expect(t).not.toMatch(/\{\{/)
   })
 

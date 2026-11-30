@@ -127,7 +127,6 @@ export function calcularRescisao(args: {
   const aquisicoes = args.aquisicoes.filter((a) => a.funcionarioId === f.id).reduce((s, a) => s + pendenteAquisicao(a), 0)
   const gruposPendentes = gruposDeErros(args.erros.filter((e) => e.funcionarioId === f.id), r.ultimoDia).filter((g) => !g.pago && g.desconto > 0)
   const erros = gruposPendentes.reduce((s, g) => s + g.desconto, 0)
-  if (gruposPendentes.some((g) => g.aConfirmar)) avisos.push('Há erros acima de R$ 200 com a regra de desconto ainda a confirmar.')
   const compensar = aquisicoes + erros
   const limite = Math.min(compensar, salario)
   const fatorLimite = compensar > 0 ? limite / compensar : 0

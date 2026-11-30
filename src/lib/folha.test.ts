@@ -36,7 +36,7 @@ describe('folha do mês', () => {
     ]
     const registros = [{ id: idRegistroFolha('a', '2026-10'), mes: '2026-10', funcionarioId: 'a', adiantamento: 200 }]
     const l = uma({ aquisicoes, erros, registros })
-    expect(l).toMatchObject({ compras: 40, erros: 75, errosPendentes: true, adiantamento: 200, descontos: 315 })
+    expect(l).toMatchObject({ compras: 40, erros: 45, errosPendentes: true, adiantamento: 200, descontos: 285 })
     expect(l.salarioTotal).toBe(2188)
   })
 
@@ -56,7 +56,7 @@ describe('folha do mês', () => {
       { id: 'e2', funcionarioId: 'a', data: '2026-04-15', descricao: '', valor: 50 },
     ]
     expect(uma({ erros, mes: '2026-05' }).erros).toBe(0)
-    expect(uma({ erros }).erros).toBe(75)
+    expect(uma({ erros }).erros).toBe(45)
   })
 
   it('parcela atrasada é avisada à parte', () => {
