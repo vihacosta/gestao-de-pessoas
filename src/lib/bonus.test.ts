@@ -28,8 +28,14 @@ describe('bônus por assiduidade', () => {
 
   it('meio período coberto pelo banco de horas que já existia não perde', () => {
     expect(mes([aus({ tipo: 'falta_injustificada', horas: 4, horasBanco: 4 })]).status).toBe('recebe')
-    // cobertura parcial não protege da regra do dia
-    expect(mes([aus({ tipo: 'falta_injustificada', horas: 4, horasBanco: 2 })]).status).toBe('perde')
+    // cobertura parcial: só perde se ficar devendo 4h ou mais
+    expect(mes([aus({ tipo: 'falta_injustificada', horas: 4, horasBanco: 2 })])).toMatchObject({ status: 'recebe', horasNaoCompensadas: 2 })
+    expect(mes([aus({ tipo: 'falta_injustificada', horas: 5, horasBanco: 2 })])).toMatchObject({ status: 'recebe', horasNaoCompensadas: 3 })
+    const r = mes([aus({ tipo: 'falta_injustificada', horas: 5, horasBanco: 1 })])
+    expect(r.status).toBe('perde')
+    expect(r.motivos[0]).toContain('o banco cobriu 1h')
+    // a sobra soma com outros atrasos do mês
+    expect(mes([aus({ tipo: 'falta_injustificada', horas: 5, horasBanco: 2 }), aus({ horas: 1, inicio: '2026-10-06', fim: '2026-10-06' })]).status).toBe('perde')
   })
 
   it('atrasos pequenos: perde só se a soma não compensada chegar a 4h', () => {
@@ -74,10 +80,24 @@ describe('bônus por assiduidade', () => {
       expect(r).toMatchObject({ status: 'recebe', avisos: [], horasNaoCompensadas: 0 })
     })
 
-    it('no cartão, com saldo menor, mantém o bônus e avisa para conferir', () => {
-      const r = bonusDoMes(ana, [], '2026-10', cfg, cartao([dia('2026-10-05', 300)], 60), [marca('2026-10-05')])
-      expect(r.status).toBe('recebe')
+    it('no cartão, com saldo menor, mantém o bônus se ficar devendo menos de 4h e avisa para conferir', () => {
+      // exemplo da Joana: 2h no banco, falta de 5h → 3h devidas
+      const r = bonusDoMes(ana, [], '2026-10', cfg, cartao([dia('2026-10-05', 300)], 120), [marca('2026-10-05')])
+      expect(r).toMatchObject({ status: 'recebe', horasNaoCompensadas: 3 })
       expect(r.avisos[0]).toContain('Uso do banco marcado em 05/10')
+      expect(r.avisos[0]).toContain('ficaram 3h devidas')
+    })
+
+    it('no cartão, perde se ficar devendo 4h ou mais no dia', () => {
+      const r = bonusDoMes(ana, [], '2026-10', cfg, cartao([dia('2026-10-05', 300)], 60), [marca('2026-10-05')])
+      expect(r.status).toBe('perde')
+      expect(r.motivos[0]).toContain('ficaram 4h devidas')
+    })
+
+    it('no cartão, a sobra soma com outros atrasos do mês', () => {
+      const dias = [dia('2026-10-05', 300), dia('2026-10-07', 60)]
+      const r = bonusDoMes(ana, [], '2026-10', cfg, cartao(dias, 120), [marca('2026-10-05')])
+      expect(r).toMatchObject({ status: 'perde', horasNaoCompensadas: 4 })
     })
 
     it('o saldo usado no dia marcado não cobre outra ausência', () => {

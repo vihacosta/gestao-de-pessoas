@@ -3,15 +3,17 @@
  *
  * Perde o bônus do mês quem:
  * 1. está em período de experiência (o bônus começa no mês seguinte ao fim da experiência);
- * 2. teve ausência de `bonusLimiteDia` horas ou mais num único dia, mesmo compensando depois
- *    (só não perde se a ausência foi coberta integralmente por saldo que já existia no banco de horas);
+ * 2. ficou devendo `bonusLimiteDia` horas ou mais num único dia, mesmo compensando depois;
  * 3. somou no mês `bonusLimiteMes` horas ou mais de ausências e atrasos não compensados.
  *
  * Faltas justificadas e atestados contam. Única exceção: falecimento (atestado de óbito).
  *
- * Dia marcado como "Usou banco de horas" nas ocorrências: vale como confirmação do RH de que o saldo
- * cobriu a ausência inteira (5º parágrafo do termo), então não conta em nenhuma das duas regras.
- * Se o saldo estimado pelo cartão for menor que a ausência, o bônus fica mantido e aparece um aviso para conferir.
+ * Banco de horas (decidido em 30/11/2026): quando o banco é usado (horas do banco no lançamento manual ou dia
+ * marcado como "Usou banco de horas" no cartão), o saldo que já existia abate a ausência e só o que ele não
+ * cobriu conta nas regras 2 e 3. Ex.: falta de 5h com 2h no banco deixa 3h devidas: não perde pela regra do dia.
+ * Com o cartão, o saldo é estimado, então aparece um aviso para conferir. Lançamento manual marcado como uso do
+ * banco, sem cartão, vale como cobertura total (não há saldo para comparar). Dia sem marcação no cartão só é
+ * salvo pelo banco se o saldo cobrir a ausência inteira.
  */
 import { addDays, differenceInCalendarDays, endOfMonth, format, getDay, isAfter, isBefore, max as maxDate, min as minDate } from 'date-fns'
 import { d, iso } from './clt'
@@ -107,12 +109,13 @@ export function bonusDoMes(f: Funcionario, ausencias: Ausencia[], mes: string, c
     const totalHoras = horasDia * dias.length
     const banco = Math.min(a.horasBanco ?? 0, totalHoras)
     const compensadas = a.horasCompensadas ?? 0
-    const cobertaPeloBanco = banco >= totalHoras - 1e-9
+    const devidasNoDia = horasDia - banco / dias.length
 
-    // Regra do dia: 4h ou mais num dia, sem cobertura total do banco, perde mesmo compensando depois
-    if (!cobertaPeloBanco && horasDia >= c.bonusLimiteDia) {
+    // Regra do dia: ficou devendo 4h ou mais num dia (o que o banco não cobriu), perde mesmo compensando depois
+    if (devidasNoDia >= c.bonusLimiteDia - 1e-9) {
       const quando = dias.length > 1 ? `${format(d(dias[0]), 'dd/MM')} a ${format(d(dias[dias.length - 1]), 'dd/MM')}` : format(d(dias[0]), 'dd/MM')
-      motivos.push(`Ausência de ${umDia && a.horas != null ? fmtH(horasDia) : dias.length > 1 ? `${dias.length} dias` : 'dia inteiro'} em ${quando}`)
+      const cobriu = banco > 0 ? ` (o banco cobriu ${fmtH(banco)})` : ''
+      motivos.push(`Ausência de ${umDia && a.horas != null ? fmtH(horasDia) : dias.length > 1 ? `${dias.length} dias` : 'dia inteiro'} em ${quando}${cobriu}`)
     }
     naoCompensadas += Math.max(0, totalHoras - banco - compensadas)
   }
@@ -141,6 +144,7 @@ const rotulosLicenca = ['Licença-maternidade', 'Licença-paternidade']
 /**
  * Aplica as regras do bônus a um cartão ponto (valores em minutos).
  * - Regra do dia: ausência >= limite num dia perde, a menos que o saldo do banco ANTES daquele dia cubra tudo.
+ *   Em dia marcado como uso do banco, só perde se o que o saldo não cobriu chegar ao limite.
  *   O saldo do dia é estimado: saldo anterior + extras - faltas dos dias anteriores do mês.
  * - Regra do mês: faltas - extras do mês - saldo anterior positivo >= limite perde. Atestados não são cobertos pelo banco.
  */
@@ -152,8 +156,6 @@ export function analisarCartao(cartao: CartaoPontoSalvo, c: ConfigEmpresa, diasI
   let faltasComuns = 0
   let atestados = 0
   let extras = 0
-  /** Minutos marcados como uso do banco que o saldo estimado não alcançava */
-  let confirmadasPeloRH = 0
 
   for (const dia of [...cartao.dias].sort((a, b) => a.data.localeCompare(b.data))) {
     const quando = format(d(dia.data), 'dd/MM')
@@ -170,11 +172,12 @@ export function analisarCartao(cartao: CartaoPontoSalvo, c: ConfigEmpresa, diasI
     if (aus > 0 && !atestado && diasBanco.has(dia.data)) {
       const disponivel = Math.max(0, banco) + dia.extras
       const descoberto = Math.max(0, aus - disponivel)
-      if (descoberto > 0) avisos.push(`Uso do banco marcado em ${quando}: o saldo estimado (${fmtH(disponivel / 60)}) não cobre a ausência de ${fmtH(aus / 60)}. Confira no cartão`)
-      confirmadasPeloRH += descoberto
+      if (descoberto > 0)
+        avisos.push(`Uso do banco marcado em ${quando}: o saldo estimado (${fmtH(disponivel / 60)}) não cobre a ausência de ${fmtH(aus / 60)}, ficaram ${fmtH(descoberto / 60)} devidas. Confira no cartão`)
+      if (descoberto >= limiteDia) motivos.push(`Ausência de ${fmtH(aus / 60)} em ${quando}: o banco cobriu ${fmtH(disponivel / 60)} e ficaram ${fmtH(descoberto / 60)} devidas`)
       faltasComuns += aus
       extras += dia.extras
-      banco += dia.extras - aus + descoberto
+      banco += dia.extras - aus + descoberto // o saldo zera; o que faltou entra na soma do mês
       continue
     }
 
@@ -188,7 +191,7 @@ export function analisarCartao(cartao: CartaoPontoSalvo, c: ConfigEmpresa, diasI
     banco += dia.extras - (atestado ? 0 : aus)
   }
 
-  const naoCompensadas = Math.max(0, faltasComuns - extras - Math.max(0, cartao.saldoAnterior) - confirmadasPeloRH) + atestados
+  const naoCompensadas = Math.max(0, faltasComuns - extras - Math.max(0, cartao.saldoAnterior)) + atestados
   return { motivos, avisos, naoCompensadas, faltas: faltasComuns + atestados, extras }
 }
 
