@@ -4,9 +4,12 @@
  * Perde o bônus do mês quem:
  * 1. está em período de experiência (o bônus começa no mês seguinte ao fim da experiência);
  * 2. ficou devendo `bonusLimiteDia` horas ou mais num único dia, mesmo compensando depois;
- * 3. somou no mês `bonusLimiteMes` horas ou mais de ausências e atrasos não compensados.
+ * 3. somou no mês `bonusLimiteMes` horas ou mais de ausências e atrasos não compensados
+ *    (inclusive atrasos dentro da tolerância, que também entram na folha).
  *
- * Faltas justificadas e atestados contam. Única exceção: falecimento (atestado de óbito).
+ * Faltas justificadas, atestados e licenças (maternidade/paternidade) fazem perder.
+ * Não contam: falecimento, casamento, férias, folga e dispensa.
+ * Horas extras do mês, inclusive do próprio dia, entram no saldo do banco até serem usadas.
  *
  * Banco de horas (decidido em 30/11/2026): quando o banco é usado (horas do banco no lançamento manual ou dia
  * marcado como "Usou banco de horas" no cartão), o saldo que já existia abate a ausência e só o que ele não
@@ -25,7 +28,8 @@ export type MarcaBanco = Pick<Justificativa, 'funcionarioId' | 'data' | 'usoBanc
 /** Jornada diária média (44h semanais em 5 dias) */
 export const JORNADA_DIA = 8.8
 
-export const tiposIgnoradosNoBonus: TipoAusencia[] = ['falecimento']
+/** Não fazem perder o bônus (decidido em 30/11/2026: casamento também é liberado; licenças fazem perder) */
+export const tiposIgnoradosNoBonus: TipoAusencia[] = ['falecimento', 'casamento']
 
 export type StatusBonus = 'recebe' | 'perde' | 'experiencia' | 'fora'
 
@@ -89,7 +93,7 @@ export function bonusDoMes(f: Funcionario, ausencias: Ausencia[], mes: string, c
   let naoCompensadas = 0
 
   if (cartao) {
-    // Dias de falecimento (nojo) registrados à mão não contam
+    // Dias de falecimento (nojo) e casamento registrados à mão não contam
     const diasIgnorados = new Set(todasDoMes.filter((a) => tiposIgnoradosNoBonus.includes(a.tipo)).flatMap((a) => diasNoMes(a, ini, fim)))
     const r = analisarCartao(cartao, c, diasIgnorados, diasBanco)
     motivos.push(...r.motivos)
@@ -107,7 +111,8 @@ export function bonusDoMes(f: Funcionario, ausencias: Ausencia[], mes: string, c
     const umDia = a.inicio === a.fim
     const horasDia = umDia && a.horas != null ? a.horas : JORNADA_DIA
     const totalHoras = horasDia * dias.length
-    const banco = Math.min(a.horasBanco ?? 0, totalHoras)
+    // o banco de horas nunca cobre atestado (vale também para registros antigos)
+    const banco = a.tipo === 'atestado' ? 0 : Math.min(a.horasBanco ?? 0, totalHoras)
     const compensadas = a.horasCompensadas ?? 0
     const devidasNoDia = horasDia - banco / dias.length
 
@@ -163,7 +168,8 @@ export function analisarCartao(cartao: CartaoPontoSalvo, c: ConfigEmpresa, diasI
     let atestado = false
     if (diasIgnorados.has(dia.data) || (dia.rotulo && rotulosNeutros.includes(dia.rotulo))) aus = 0
     else if (dia.rotulo && rotulosLicenca.includes(dia.rotulo)) {
-      if (!avisos.some((a) => a.startsWith(dia.rotulo!))) avisos.push(`${dia.rotulo} no mês: confira se recebe o bônus`)
+      // licença faz perder o bônus do mês (decidido em 30/11/2026)
+      if (!motivos.some((m) => m.startsWith(dia.rotulo!))) motivos.push(`${dia.rotulo} no mês`)
     } else if (dia.rotulo === 'Atestado') {
       aus = Math.max(dia.faltas, dia.cargaHoraria - dia.trabalhado, 0)
       atestado = true

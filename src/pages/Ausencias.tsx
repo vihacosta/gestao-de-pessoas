@@ -291,7 +291,7 @@ function BonusMes({ mes }: { mes: string }) {
         </ul>
       </Cartao>
       <p className="mt-3 text-xs text-gray-500">
-        Faltas justificadas e atestados também fazem perder o bônus; falecimento (nojo) não conta. Horas cobertas por saldo que já existia no banco de horas não contam, e os dias marcados como "Usou banco de horas" em Ocorrências não fazem perder o bônus.
+        Faltas justificadas, atestados e licenças também fazem perder o bônus; falecimento (nojo), casamento, férias, folga e dispensa não contam. Quando o banco de horas é usado, só contam as horas que o saldo não cobriu: perde quem ficar devendo 4h ou mais. O banco de horas nunca cobre atestado.
       </p>
     </>
   )
@@ -326,6 +326,8 @@ function FormOcorrencia({ aberto, atual, onFechar, onSalvo }: { aberto: boolean;
 
   const varios = a.inicio !== a.fim
   const parcial = !varios && !diaInteiro
+  // o banco de horas nunca cobre atestado (decidido em 30/11/2026)
+  const aceitaBanco = a.tipo !== 'atestado'
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
@@ -334,7 +336,7 @@ function FormOcorrencia({ aberto, atual, onFechar, onSalvo }: { aberto: boolean;
       ...a,
       fim: a.fim < a.inicio ? a.inicio : a.fim,
       horas: parcial ? lerValor(horas) : undefined,
-      horasBanco: lerValor(banco) || undefined,
+      horasBanco: (aceitaBanco && lerValor(banco)) || undefined,
       horasCompensadas: lerValor(compensadas) || undefined,
       observacao: a.observacao || undefined,
     }
@@ -415,9 +417,11 @@ function FormOcorrencia({ aberto, atual, onFechar, onSalvo }: { aberto: boolean;
           </div>
         )}
         <div className="grid grid-cols-2 gap-3">
-          <Campo rotulo={`Coberto pelo banco de horas${minutos(banco)}`} dica="Saldo que já existia antes do dia da ausência, incluindo horas extras feitas no próprio mês, nos dias anteriores (veja no cartão ponto).">
-            <Entrada inputMode="decimal" value={banco} onChange={(e) => setBanco(e.target.value)} placeholder="0" />
-          </Campo>
+          {aceitaBanco && (
+            <Campo rotulo={`Coberto pelo banco de horas${minutos(banco)}`} dica="Saldo que já existia antes do dia da ausência, incluindo horas extras feitas no próprio mês, nos dias anteriores (veja no cartão ponto).">
+              <Entrada inputMode="decimal" value={banco} onChange={(e) => setBanco(e.target.value)} placeholder="0" />
+            </Campo>
+          )}
           <Campo rotulo={`Compensado depois${minutos(compensadas)}`} dica="Horas repostas após a ausência.">
             <Entrada inputMode="decimal" value={compensadas} onChange={(e) => setCompensadas(e.target.value)} placeholder="0" />
           </Campo>

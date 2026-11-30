@@ -34,6 +34,8 @@ describe('bônus por assiduidade', () => {
     const r = mes([aus({ tipo: 'falta_injustificada', horas: 5, horasBanco: 1 })])
     expect(r.status).toBe('perde')
     expect(r.motivos[0]).toContain('o banco cobriu 1h')
+    // o banco nunca cobre atestado, nem em registro antigo com horas do banco
+    expect(mes([aus({ tipo: 'atestado', horas: 4, horasBanco: 4 })]).status).toBe('perde')
     // a sobra soma com outros atrasos do mês
     expect(mes([aus({ tipo: 'falta_injustificada', horas: 5, horasBanco: 2 }), aus({ horas: 1, inicio: '2026-10-06', fim: '2026-10-06' })]).status).toBe('perde')
   })
@@ -45,6 +47,22 @@ describe('bônus por assiduidade', () => {
     expect(mes(cinco).status).toBe('perde')
     const compensou = [aus({ horas: 2, horasCompensadas: 1 }), aus({ horas: 3, inicio: '2026-10-06', fim: '2026-10-06', horasCompensadas: 1 })]
     expect(mes(compensou)).toMatchObject({ status: 'recebe', horasNaoCompensadas: 3 })
+  })
+
+  it('casamento não conta; licença conta', () => {
+    expect(mes([aus({ tipo: 'casamento', fim: '2026-10-07' })]).status).toBe('recebe')
+    expect(mes([aus({ tipo: 'licenca_paternidade', fim: '2026-10-09' })]).status).toBe('perde')
+  })
+
+  it('no cartão, licença faz perder e casamento lançado à mão não conta', () => {
+    const dia = (data: string, faltas: number, rotulo?: string) => ({ data, faltas, extras: 0, batidas: [], cargaHoraria: 528, trabalhado: 528 - faltas, rotulo })
+    const cartao = (dias: ReturnType<typeof dia>[]) =>
+      ({ id: 'c', funcionarioId: 'a', mes: '2026-10', nomeNoCartao: 'Ana', dias, saldoAnterior: 0, saldoTotal: 0, caminho: '', importadoEm: '' }) as unknown as CartaoPontoSalvo
+    const lic = bonusDoMes(ana, [], '2026-10', cfg, cartao([dia('2026-10-05', 0, 'Licença-paternidade')]))
+    expect(lic.status).toBe('perde')
+    expect(lic.motivos[0]).toContain('Licença-paternidade')
+    const casou = bonusDoMes(ana, [aus({ tipo: 'casamento', fim: '2026-10-07' })], '2026-10', cfg, cartao([dia('2026-10-05', 528), dia('2026-10-06', 528), dia('2026-10-07', 528)]))
+    expect(casou.status).toBe('recebe')
   })
 
   it('atestado e falta justificada contam; falecimento não', () => {
