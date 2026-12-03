@@ -6,7 +6,10 @@ import { addMonths, format, parseISO } from 'date-fns'
 import { dataDaCelula } from './historicoPlanilha'
 
 export interface Parcela {
-  /** Data do desconto na folha (yyyy-mm-dd) */
+  /**
+   * Data do pagamento do salário em que a parcela é descontada (yyyy-mm-dd), como a coluna "DATA DE PG" da planilha.
+   * O salário sai no começo do mês seguinte: a parcela de 06/11 é da folha de outubro (veja `folhaDaData`).
+   */
   data: string
   valor: number
   paga: boolean
@@ -24,25 +27,35 @@ export interface Aquisicao {
 
 const centavos = (n: number) => Math.round(n * 100)
 
+/** Dia do mês em que o salário é pago (começo do mês seguinte à folha) */
+export const DIA_PAGAMENTO = 5
+
+/**
+ * A que folha (yyyy-MM) pertence uma data de pagamento/desconto: até o dia 15 é o salário da folha do mês anterior;
+ * depois, do próprio mês. Ex.: 06/11/2026 → folha de 10/2026; 30/11/2026 → folha de 11/2026.
+ */
+export const folhaDaData = (data: string) => (Number(data.slice(8, 10)) <= 15 ? format(addMonths(parseISO(data), -1), 'yyyy-MM') : data.slice(0, 7))
+
 export const totalAquisicao = (a: Pick<Aquisicao, 'parcelas'>) => a.parcelas.reduce((s, p) => s + centavos(p.valor), 0) / 100
 export const pendenteAquisicao = (a: Pick<Aquisicao, 'parcelas'>) => a.parcelas.filter((p) => !p.paga).reduce((s, p) => s + centavos(p.valor), 0) / 100
 export const quitada = (a: Pick<Aquisicao, 'parcelas'>) => a.parcelas.every((p) => p.paga)
 
-/** Divide o valor em parcelas mensais (os centavos que sobram vão na primeira) */
-export function criarParcelas(valor: number, quantidade: number, primeiroDesconto: string): Parcela[] {
+/** Divide o valor em parcelas mensais (os centavos que sobram vão na primeira), a partir da folha `primeiraFolha` (yyyy-MM) */
+export function criarParcelas(valor: number, quantidade: number, primeiraFolha: string): Parcela[] {
   const n = Math.max(1, Math.floor(quantidade))
   const total = centavos(valor)
   const base = Math.floor(total / n)
   return Array.from({ length: n }, (_, i) => ({
-    data: format(addMonths(parseISO(primeiroDesconto), i), 'yyyy-MM-dd'),
+    // pago no começo do mês seguinte à folha
+    data: format(addMonths(parseISO(`${primeiraFolha}-${String(DIA_PAGAMENTO).padStart(2, '0')}`), i + 1), 'yyyy-MM-dd'),
     valor: (base + (i === 0 ? total - base * n : 0)) / 100,
     paga: false,
   }))
 }
 
-/** Parcelas ainda não pagas com desconto até o fim do mês (yyyy-MM) */
+/** Parcelas ainda não pagas da folha `mes` (yyyy-MM) ou de antes */
 export function parcelasDoMes(aquisicoes: Aquisicao[], mes: string) {
-  return aquisicoes.flatMap((a) => a.parcelas.map((p, i) => ({ a, p, i }))).filter(({ p }) => !p.paga && p.data.slice(0, 7) <= mes)
+  return aquisicoes.flatMap((a) => a.parcelas.map((p, i) => ({ a, p, i }))).filter(({ p }) => !p.paga && folhaDaData(p.data) <= mes)
 }
 
 // ---------------------------------------------------------------- planilha antiga

@@ -41,7 +41,8 @@ describe('folha do mês', () => {
   })
 
   it('erro já descontado fica só no mês do desconto', () => {
-    const pago = { descontadoEm: '2026-08-05', valorDescontado: 75, pagamentoId: 'p' }
+    // descontado no salário pago em 05/09: folha de agosto
+    const pago = { descontadoEm: '2026-09-05', valorDescontado: 75, pagamentoId: 'p' }
     const erros: ErroFuncionario[] = [
       { id: 'e1', funcionarioId: 'a', data: '2026-06-10', descricao: '', valor: 100, ...pago },
       { id: 'e2', funcionarioId: 'a', data: '2026-07-15', descricao: '', valor: 50, ...pago },
@@ -57,6 +58,12 @@ describe('folha do mês', () => {
     ]
     expect(uma({ erros, mes: '2026-05' }).erros).toBe(0)
     expect(uma({ erros }).erros).toBe(45)
+  })
+
+  it('parcela paga no começo de novembro é da folha de outubro, não da de novembro', () => {
+    const aquisicoes: Aquisicao[] = [{ id: 'c', funcionarioId: 'a', data: '2026-09-04', produto: 'x', parcelas: [{ data: '2026-10-06', valor: 128.61, paga: true }, { data: '2026-11-06', valor: 128.61, paga: true }] }]
+    expect(uma({ aquisicoes, mes: '2026-10' }).compras).toBe(128.61)
+    expect(uma({ aquisicoes, mes: '2026-11' }).compras).toBe(0)
   })
 
   it('parcela atrasada é avisada à parte', () => {

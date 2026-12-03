@@ -16,7 +16,7 @@ export const MODULOS: { id: Modulo; rotulo: string; descricao: string }[] = [
   { id: 'holerites', rotulo: 'Holerites', descricao: 'Holerites e cartões assinados, com os valores dos holerites' },
   { id: 'ponto', rotulo: 'Cartão ponto e folha de ocorrências', descricao: 'Cartões, folha de justificativas e histórico por pessoa' },
   { id: 'ausencias', rotulo: 'Lançamentos e bônus', descricao: 'Lançar faltas, atestados e licenças, bônus e cartão benefício' },
-  { id: 'fechamento', rotulo: 'Fechamento mensal', descricao: 'Pacote do mês, inclusive holerites e atestados' },
+  { id: 'fechamento', rotulo: 'Folha de pagamento', descricao: 'Pacote do mês, inclusive holerites e atestados' },
   { id: 'configuracoes', rotulo: 'Configurações', descricao: 'Valores e regras da empresa' },
   { id: 'valores', rotulo: 'Salários e valores', descricao: 'Salários, banco e Pix, descontos, folha de pagamento e estimativa de rescisão' },
 ]

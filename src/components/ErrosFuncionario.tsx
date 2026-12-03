@@ -1,6 +1,7 @@
 import { FileDown, Plus, Trash2, Undo2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { brl, dataBR } from '../lib/clt'
+import { folhaDaData } from '../lib/aquisicoes'
 import { salvarNoComputador } from '../lib/arquivos'
 import { aviso, explicacao, grupoDoErro, gruposDeErros, LIMITE, situacaoErro, type ErroFuncionario, type GrupoErros } from '../lib/descontoErros'
 import { hojeISO } from '../lib/hoje'
@@ -30,7 +31,8 @@ export function ErrosFuncionario({ f }: { f: Funcionario }) {
   const [lancando, setLancando] = useState(false)
   const [descontando, setDescontando] = useState<GrupoErros | null>(null)
   const hoje = hojeISO()
-  const [mesFolha, setMesFolha] = useState(hoje.slice(0, 7))
+  // começa na folha que está sendo fechada (em dezembro, a de novembro)
+  const [mesFolha, setMesFolha] = useState(folhaDaData(hoje))
 
   const erros = useMemo(() => rows.filter((e) => e.funcionarioId === funcionarioId), [rows, funcionarioId])
   const grupos = useMemo(() => gruposDeErros(erros, hoje), [erros, hoje])
@@ -114,7 +116,7 @@ export function ErrosFuncionario({ f }: { f: Funcionario }) {
               <Selo cor={corDoGrupo(g)}>{aviso(g)}</Selo>
               {g.pago && (
                 <span className="ml-auto flex gap-1">
-                  <Botao variante="fantasma" className="px-2 py-1" onClick={() => baixarAutorizacao(g, (g.descontadoEm ?? hoje).slice(0, 7))} title="Baixar a autorização deste desconto">
+                  <Botao variante="fantasma" className="px-2 py-1" onClick={() => baixarAutorizacao(g, folhaDaData(g.descontadoEm ?? hoje))} title="Baixar a autorização deste desconto">
                     <FileDown size={14} /> Autorização
                   </Botao>
                   <Botao variante="fantasma" className="px-2 py-1" onClick={() => desfazer(g)} title="Desfazer o desconto">
@@ -221,7 +223,7 @@ function MarcarDescontado({ grupo, onFechar }: { grupo: GrupoErros | null; onFec
           Desconto de <strong><Oculto>{brl(grupo.desconto)}</Oculto></strong> referente a {grupo.erros.length} {grupo.erros.length === 1 ? 'erro' : 'erros'} desde {dataBR(grupo.inicio)}.
           {grupo.aberto ? ` Erros novos até ${dataBR(grupo.fim)} continuam sendo cobrados.` : ''}
         </p>
-        <Campo rotulo="Descontado em (data da folha)">
+        <Campo rotulo="Descontado no salário pago em" dica="Ex.: salário pago em 05/12 = folha de novembro.">
           <Entrada type="date" value={data} onChange={(e) => setData(e.target.value)} />
         </Campo>
         <div className="flex justify-end gap-2">

@@ -143,7 +143,7 @@ export function montarFechamento(args: {
 /** Linhas da planilha de resumo que vai dentro do pacote */
 export function linhasResumo(f: Fechamento, tituloMes: string, falhas: ItemPacote[] = []): (string | number)[][] {
   const r: (string | number)[][] = [
-    [`Fechamento mensal - ${tituloMes}`],
+    [`Folha de pagamento - ${tituloMes}`],
     [],
     ['Colaborador', 'Holerite assinado', 'Cartão ponto assinado', 'Atestados e licenças'],
     ...f.linhas.map((l) => [l.funcionario.nome, l.holerite ? 'Sim' : 'Falta', l.ponto ? 'Sim' : 'Falta', l.comprovantes]),

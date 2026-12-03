@@ -38,7 +38,7 @@ export const areas: Area[] = [
   { to: '/holerites', rotulo: 'Holerites', icone: FolderArchive },
   { to: '/ponto', rotulo: 'Cartão ponto', icone: Clock, fim: true },
   { to: '/ausencias', rotulo: 'Ocorrências e bônus', icone: ClipboardList },
-  { to: '/fechamento', rotulo: 'Fechamento mensal', icone: Receipt },
+  { to: '/fechamento', rotulo: 'Folha de pagamento', icone: Receipt },
   { to: '/usuarios', rotulo: 'Usuários', icone: UserCog },
   { to: '/configuracoes', rotulo: 'Configurações', icone: Settings },
 ]

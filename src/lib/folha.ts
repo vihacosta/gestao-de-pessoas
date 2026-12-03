@@ -7,7 +7,7 @@ import { addMonths, eachDayOfInterval, endOfMonth, format, getDay } from 'date-f
 import { xlsx, linhasCartao } from './beneficios'
 import type { MarcaBanco } from './bonus'
 import { d, iso, salarioEm } from './clt'
-import type { Aquisicao } from './aquisicoes'
+import { folhaDaData, type Aquisicao } from './aquisicoes'
 import { gruposDeErros, type ErroFuncionario } from './descontoErros'
 import { usaValeTransporte } from './documentosPessoais'
 import type { Ausencia, CartaoPontoSalvo, ConfigEmpresa, Funcionario } from './types'
@@ -108,11 +108,12 @@ export function montarFolha(args: {
       const r = registros.find((x) => x.id === idRegistroFolha(f.id, mes))
       const c = cartao.get(f.id)
       const parcelas = aquisicoes.filter((a) => a.funcionarioId === f.id).flatMap((a) => a.parcelas)
-      const compras = centavos(parcelas.filter((p) => p.data.slice(0, 7) === mes).reduce((s, p) => s + p.valor, 0))
-      const comprasAtrasadas = centavos(parcelas.filter((p) => !p.paga && p.data.slice(0, 7) < mes).reduce((s, p) => s + p.valor, 0))
+      // a data da parcela é a do pagamento do salário (começo do mês seguinte): 06/11 é da folha de outubro
+      const compras = centavos(parcelas.filter((p) => folhaDaData(p.data) === mes).reduce((s, p) => s + p.valor, 0))
+      const comprasAtrasadas = centavos(parcelas.filter((p) => !p.paga && folhaDaData(p.data) < mes).reduce((s, p) => s + p.valor, 0))
 
       const grupos = gruposDeErros(erros.filter((e) => e.funcionarioId === f.id), hoje)
-      const pagos = grupos.filter((g) => g.pago && g.descontadoEm?.slice(0, 7) === mes)
+      const pagos = grupos.filter((g) => g.pago && g.descontadoEm && folhaDaData(g.descontadoEm) === mes)
       const pendentes = mes >= mesEmAberto ? grupos.filter((g) => !g.pago && g.desconto > 0 && g.erros[g.erros.length - 1].data <= fim) : []
       const valorErros = centavos([...pagos, ...pendentes].reduce((s, g) => s + g.desconto, 0))
 

@@ -1,6 +1,6 @@
 import { Check, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { criarParcelas, pendenteAquisicao, quitada, totalAquisicao, type Aquisicao } from '../lib/aquisicoes'
+import { criarParcelas, folhaDaData, pendenteAquisicao, quitada, totalAquisicao, type Aquisicao } from '../lib/aquisicoes'
 import { brl, dataBR } from '../lib/clt'
 import { hojeISO } from '../lib/hoje'
 import { novoId, remover, salvar, useTabela } from '../lib/store'
@@ -11,6 +11,7 @@ const numero = (s: string) => {
   const t = s.replace(/[R$\s]/g, '')
   return Number(/^\d+\.\d{1,2}$/.test(t) ? t : t.replace(/\./g, '').replace(',', '.'))
 }
+/** yyyy-MM ou yyyy-MM-dd → MM/AAAA */
 const mesBR = (d: string) => `${d.slice(5, 7)}/${d.slice(0, 4)}`
 
 /** Aquisição de mercadorias: compras do funcionário descontadas em folha, em parcelas */
@@ -58,7 +59,7 @@ export function AquisicoesFuncionario({ funcionarioId }: { funcionarioId: string
                   key={i}
                   type="button"
                   onClick={() => alternarParcela(a, i)}
-                  title={p.paga ? 'Descontada. Clique para desfazer.' : 'Clique quando for descontada na folha'}
+                  title={`Folha de ${mesBR(folhaDaData(p.data))}, salário pago em ${dataBR(p.data)}. ${p.paga ? 'Descontada. Clique para desfazer.' : 'Clique quando for descontada na folha'}`}
                   className={
                     p.paga
                       ? 'inline-flex items-center gap-1 rounded-md bg-gray-100 px-2 py-0.5 text-xs text-gray-500'
@@ -66,7 +67,7 @@ export function AquisicoesFuncionario({ funcionarioId }: { funcionarioId: string
                   }
                 >
                   {p.paga && <Check size={11} />}
-                  {i + 1}/{a.parcelas.length} · {mesBR(p.data)} · <Oculto>{brl(p.valor)}</Oculto>
+                  {i + 1}/{a.parcelas.length} · folha {mesBR(folhaDaData(p.data))} · <Oculto>{brl(p.valor)}</Oculto>
                 </button>
               ))}
             </span>
@@ -90,7 +91,7 @@ function LancarAquisicao({ aberto, onFechar, funcionarioId }: { aberto: boolean;
   const [primeiro, setPrimeiro] = useState(hojeISO().slice(0, 7))
   const v = numero(valor)
   const n = Math.max(1, Number(parcelas) || 1)
-  const previa = v > 0 && primeiro ? criarParcelas(v, n, `${primeiro}-05`) : []
+  const previa = v > 0 && primeiro ? criarParcelas(v, n, primeiro) : []
 
   async function enviar() {
     if (!produto.trim() || !(v > 0) || !primeiro) return
@@ -123,7 +124,7 @@ function LancarAquisicao({ aberto, onFechar, funcionarioId }: { aberto: boolean;
         </div>
         {previa.length > 0 && (
           <p className="rounded-lg bg-gray-50 p-3 text-gray-700">
-            {previa.map((p, i) => `${i + 1}ª ${mesBR(p.data)}: ${brl(p.valor)}`).join(' · ')}
+            {previa.map((p, i) => `${i + 1}ª folha de ${mesBR(folhaDaData(p.data))}: ${brl(p.valor)}`).join(' · ')}
           </p>
         )}
         <div className="flex justify-end gap-2">

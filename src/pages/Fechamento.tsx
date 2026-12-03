@@ -63,7 +63,7 @@ export default function Fechamento() {
     setProgresso({ feitos: 0, total: f.itens.length })
     try {
       const r = await gerarPacote(f, nomeMes(mes), baixarArquivo, (feitos, t) => setProgresso({ feitos, total: t }))
-      salvarNoComputador(r.zip, `Fechamento ${mes}.zip`)
+      salvarNoComputador(r.zip, `Folha de pagamento ${mes}.zip`)
       setFalhas(r.falhas)
       setPronto(true)
     } catch (e) {
@@ -75,7 +75,7 @@ export default function Fechamento() {
 
   return (
     <>
-      <Cabecalho titulo="Fechamento mensal" subtitulo="Confira os documentos e a folha do mês e baixe o pacote para enviar à contabilidade" />
+      <Cabecalho titulo="Folha de pagamento" subtitulo="Confira os documentos e a folha do mês e baixe o pacote para enviar à contabilidade" />
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <SeletorMes mes={mes} onMudar={mudar} />

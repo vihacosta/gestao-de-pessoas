@@ -1,18 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import { aquisicoesDaPlanilha, criarParcelas, parcelasDoMes, pendenteAquisicao, quitada, totalAquisicao, type Aquisicao } from './aquisicoes'
+import { aquisicoesDaPlanilha, criarParcelas, folhaDaData, parcelasDoMes, pendenteAquisicao, quitada, totalAquisicao, type Aquisicao } from './aquisicoes'
 
 describe('aquisição de mercadorias', () => {
   it('divide em parcelas mensais sem perder centavos', () => {
-    const p = criarParcelas(100, 3, '2026-01-05')
+    // folhas de jan, fev e mar: pagas no dia 5 do mês seguinte
+    const p = criarParcelas(100, 3, '2026-01')
     expect(p.map((x) => [x.data, x.valor])).toEqual([
-      ['2026-01-05', 33.34],
-      ['2026-02-05', 33.33],
+      ['2026-02-05', 33.34],
       ['2026-03-05', 33.33],
+      ['2026-04-05', 33.33],
     ])
+    expect(p.map((x) => folhaDaData(x.data))).toEqual(['2026-01', '2026-02', '2026-03'])
+  })
+
+  it('a data de pagamento no começo do mês é da folha do mês anterior', () => {
+    expect(folhaDaData('2026-11-06')).toBe('2026-10')
+    expect(folhaDaData('2026-01-05')).toBe('2025-12')
+    expect(folhaDaData('2026-11-30')).toBe('2026-11')
   })
 
   it('soma total, pendente e parcelas do mês', () => {
-    const a: Aquisicao = { id: '1', funcionarioId: 'f', data: '2026-01-02', produto: 'Vaso', parcelas: criarParcelas(90, 3, '2026-01-05') }
+    const a: Aquisicao = { id: '1', funcionarioId: 'f', data: '2026-01-02', produto: 'Vaso', parcelas: criarParcelas(90, 3, '2026-01') }
     a.parcelas[0].paga = true
     expect(totalAquisicao(a)).toBe(90)
     expect(pendenteAquisicao(a)).toBe(60)
