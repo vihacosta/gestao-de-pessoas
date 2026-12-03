@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DiaPonto } from './cartaoPonto'
-import { contar, descreverDia, historicoOcorrencias, ocorrenciasDoMes, passaDaTolerancia, textoOcorrencia } from './justificativas'
+import { contar, descreverDia, historicoOcorrencias, minutosAbonados, ocorrenciasDoMes, passaDaTolerancia, textoOcorrencia } from './justificativas'
 import type { Ausencia, CartaoPontoSalvo, Funcionario } from './types'
 
 const h = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3))
@@ -87,5 +87,19 @@ describe('folha de justificativas', () => {
     expect(contar(lista)).toEqual({ falta: 0, atestado: 0, horas: 1, banco: 2 })
     expect(passaDaTolerancia(lista[0], 120)).toBe(true)
     expect(contar(historicoOcorrencias([f('a', 'Ana')], pontos, [], marcas))).toEqual({ falta: 0, atestado: 1, horas: 1, banco: 2 })
+  })
+
+  it('horas abonadas (atestado de meio período) entram na folha para assinar', () => {
+    // carga 9h; saiu às 15h00 e, em outro dia, voltou do almoço às 15h43; o cartão não marca falta e conta 9h normais
+    const saiu = { ...dia('2026-11-10', ['07:56', '12:31', '13:32', '15:00']), cargaHoraria: 540, normais: 540 }
+    const almoco = { ...dia('2026-11-17', ['07:54', '12:32', '15:43', '18:06']), cargaHoraria: 540, normais: 540 }
+    const tolerancia = { ...dia('2026-11-18', ['08:01', '12:36', '13:42', '18:05']), cargaHoraria: 540, normais: 540 }
+    expect(minutosAbonados(saiu)).toBe(177)
+    expect(minutosAbonados(almoco)).toBe(119)
+    expect(minutosAbonados(tolerancia)).toBe(0)
+    const cartao = { id: 'd', funcionarioId: 'd', mes: '2026-11', dias: [saiu, almoco, tolerancia], saldoAnterior: 0, saldoTotal: 0 } as unknown as CartaoPontoSalvo
+    const lista = ocorrenciasDoMes([f('d', 'Dani')], [cartao], [], '2026-11')
+    expect(lista.map(textoOcorrencia)).toEqual(['Horas abonadas (02:57)', 'Horas abonadas (01:59)'])
+    expect(contar(lista)).toMatchObject({ atestado: 2, horas: 0 })
   })
 })

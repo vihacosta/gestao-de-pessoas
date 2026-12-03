@@ -62,6 +62,23 @@ export function minutosNaoCompensados(dia: DiaPonto): number {
   return Math.max(0, resto)
 }
 
+/** Horas abonadas (ex.: atestado de meio período): o cartão não mostra rótulo nem falta, mas conta como normais horas não trabalhadas */
+export const HORAS_ABONADAS = 'Horas abonadas'
+/** Abaixo disso é só a tolerância das batidas */
+const MINIMO_ABONO = 30
+
+/**
+ * Minutos abonados no dia: a pessoa trabalhou menos que a carga horária, o cartão não marcou falta
+ * e contou as horas como normais. Ex.: carga 9h, trabalhou 6h03, normais 9h, faltas 0 → 2h57 abonadas.
+ */
+export function minutosAbonados(dia: DiaPonto): number {
+  if (dia.rotulo || dia.cargaHoraria <= 0 || dia.batidas.length < 2 || dia.batidas.length % 2 !== 0) return 0
+  let trabalhado = 0
+  for (let i = 0; i + 1 < dia.batidas.length; i += 2) trabalhado += Math.max(0, dia.batidas[i + 1] - dia.batidas[i])
+  const abonado = Math.min(dia.cargaHoraria - trabalhado - Math.max(0, dia.faltas), dia.normais - trabalhado)
+  return abonado >= MINIMO_ABONO ? abonado : 0
+}
+
 /** Ocorrências do mês, por data e nome */
 export function ocorrenciasDoMes(funcionarios: Funcionario[], pontos: CartaoPontoSalvo[], ausencias: Ausencia[], mes: string, justificativas: Justificativa[] = []): Ocorrencia[] {
   const lista: Ocorrencia[] = []
@@ -72,8 +89,15 @@ export function ocorrenciasDoMes(funcionarios: Funcionario[], pontos: CartaoPont
   for (const p of pontos) {
     if (p.mes !== mes || !ids.has(p.funcionarioId)) continue
     for (const dia of p.dias) {
-      if (dia.faltas <= 0 || (dia.rotulo && dia.rotulo !== 'Falta')) continue
       const id = `${p.funcionarioId}-${dia.data}`
+      // Horas abonadas também vão para a folha, para a pessoa escrever o motivo e assinar
+      const abonado = dia.faltas <= 0 ? minutosAbonados(dia) : 0
+      if (abonado > 0) {
+        tem.add(id)
+        lista.push({ id, funcionarioId: p.funcionarioId, data: dia.data, descricao: HORAS_ABONADAS, minutos: abonado, batidas: dia.batidas, origem: 'cartao' })
+        continue
+      }
+      if (dia.faltas <= 0 || (dia.rotulo && dia.rotulo !== 'Falta')) continue
       tem.add(id)
       const descricao = descreverDia(dia)
       // Horas devidas contam só pelo que não foi compensado no próprio dia
@@ -126,7 +150,8 @@ export const nomesCategoria: Record<Categoria, string> = {
 
 export function categoria(o: Ocorrencia): Categoria {
   if (o.usoBanco) return 'banco'
-  if (o.descricao === 'Atestado') return 'atestado'
+  // horas abonadas costumam ser atestado de meio período
+  if (o.descricao === 'Atestado' || o.descricao === HORAS_ABONADAS) return 'atestado'
   if (o.descricao.startsWith('Falta')) return 'falta'
   return 'horas'
 }
@@ -208,7 +233,7 @@ td:nth-child(1) { width: 48px } td:nth-child(2) { width: 22% } td:nth-child(3) {
 .bat { font-size: 8pt; color: #444; margin-top: 2px }
 </style></head><body>
 <h1>${esc(args.titulo)}</h1>
-<p>Escreva o motivo de cada falta ou horas devidas e assine. Ao assinar, declaro que a informação é verdadeira.</p>
+<p>Escreva o motivo de cada falta, horas devidas ou horas abonadas e assine. Ao assinar, declaro que a informação é verdadeira.</p>
 <table><thead><tr><th>Data</th><th>Colaborador</th><th>Ocorrência</th><th>Motivo</th><th>Assinatura</th></tr></thead><tbody>${linhas}${brancas}</tbody></table>
 <script>window.onload = () => { window.print() }</script>
 </body></html>`

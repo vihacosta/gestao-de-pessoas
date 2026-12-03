@@ -20,7 +20,7 @@
  */
 import { addDays, differenceInCalendarDays, endOfMonth, format, getDay, isAfter, isBefore, max as maxDate, min as minDate } from 'date-fns'
 import { d, iso } from './clt'
-import { tiposNaFolha, type Justificativa } from './justificativas'
+import { minutosAbonados, tiposNaFolha, type Justificativa } from './justificativas'
 import type { Ausencia, CartaoPontoSalvo, ConfigEmpresa, Funcionario, TipoAusencia } from './types'
 
 export type MarcaBanco = Pick<Justificativa, 'funcionarioId' | 'data' | 'usoBanco'>
@@ -174,6 +174,10 @@ export function analisarCartao(cartao: CartaoPontoSalvo, c: ConfigEmpresa, diasI
       aus = Math.max(dia.faltas, dia.cargaHoraria - dia.trabalhado, 0)
       atestado = true
     } else aus = dia.faltas
+
+    // horas abonadas não aparecem como falta no cartão: avisa para conferir se foi atestado
+    const abonado = diasIgnorados.has(dia.data) ? 0 : minutosAbonados(dia)
+    if (abonado > 0) avisos.push(`${fmtH(abonado / 60)} abonadas em ${quando}: se foi atestado, conta como ausência para o bônus. Confira`)
 
     if (aus > 0 && !atestado && diasBanco.has(dia.data)) {
       const disponivel = Math.max(0, banco) + dia.extras
