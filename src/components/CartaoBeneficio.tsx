@@ -6,7 +6,7 @@ import { linhasCartao, planilhaCartao, textoTabela } from '../lib/beneficios'
 import type { MarcaBanco } from '../lib/bonus'
 import { brl } from '../lib/clt'
 import type { Ausencia, CartaoPontoSalvo, ConfigEmpresa, Funcionario } from '../lib/types'
-import { Botao, Cartao, Oculto } from './ui'
+import { Botao, Cartao, GrupoOculto, OlhoTodos, Oculto } from './ui'
 
 /** Prévia e download da planilha do cartão benefício do mês */
 export function CartaoBeneficio(props: { funcionarios: Funcionario[]; ausencias: Ausencia[]; pontos: CartaoPontoSalvo[]; marcas: MarcaBanco[]; config: ConfigEmpresa; mes: string; nomeMes: string }) {
@@ -23,6 +23,7 @@ export function CartaoBeneficio(props: { funcionarios: Funcionario[]; ausencias:
   }
 
   return (
+    <GrupoOculto>
     <Cartao className="mb-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-4 py-3">
         <div>
@@ -30,6 +31,7 @@ export function CartaoBeneficio(props: { funcionarios: Funcionario[]; ausencias:
           <div className="text-xs text-gray-500">Mobilidade = bônus por assiduidade de {nomeMes.toLowerCase()} · mesmo layout da planilha usada hoje</div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <OlhoTodos />
           <Botao variante="secundario" className="px-3 py-1" onClick={copiar} disabled={!linhas.length}>
             <Copy size={14} /> {copiado ? 'Copiado!' : 'Copiar tabela'}
           </Botao>
@@ -85,5 +87,6 @@ export function CartaoBeneficio(props: { funcionarios: Funcionario[]; ausencias:
         Alimentação vem de Configurações; Cultura, da ficha de cada pessoa. Quem não deve entrar (ex.: sócias) é marcado na ficha.
       </p>
     </Cartao>
+    </GrupoOculto>
   )
 }

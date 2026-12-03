@@ -1,5 +1,5 @@
 import { ChevronDown, Eye, EyeOff, X } from 'lucide-react'
-import { useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { createContext, useContext, useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { useAuth } from '../auth'
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
@@ -152,9 +152,37 @@ export function Vazio({ children }: { children: ReactNode }) {
   return <div className="p-8 text-center text-sm text-gray-500">{children}</div>
 }
 
+/** Grupo de valores escondidos com um olhinho só para todos: `todos` é o último comando, `vez` muda a cada clique */
+const GrupoOcultoCtx = createContext<{ todos: boolean; vez: number; alternar: () => void } | null>(null)
+
+/** Envolve uma área para que o `OlhoTodos` dentro dela mostre ou esconda todos os valores de uma vez */
+export function GrupoOculto({ children }: { children: ReactNode }) {
+  const [estado, setEstado] = useState({ todos: false, vez: 0 })
+  const alternar = () => setEstado((e) => ({ todos: !e.todos, vez: e.vez + 1 }))
+  return <GrupoOcultoCtx.Provider value={{ ...estado, alternar }}>{children}</GrupoOcultoCtx.Provider>
+}
+
+/** Olhinho que mostra ou esconde todos os valores do grupo (os olhinhos de cada valor continuam funcionando) */
+export function OlhoTodos() {
+  const g = useContext(GrupoOcultoCtx)
+  const { pode } = useAuth()
+  if (!g || !pode('valores')) return null
+  const rotulo = g.todos ? 'Esconder todos os valores' : 'Mostrar todos os valores'
+  return (
+    <Botao variante="secundario" className="px-3 py-1" onClick={g.alternar} aria-label={rotulo} title={rotulo}>
+      {g.todos ? <EyeOff size={14} /> : <Eye size={14} />} {g.todos ? 'Esconder valores' : 'Mostrar valores'}
+    </Botao>
+  )
+}
+
 /** Valor em dinheiro que começa escondido; o olhinho ao lado mostra ou esconde. */
 export function Oculto({ children }: { children: ReactNode }) {
-  const [visivel, setVisivel] = useState(false)
+  const grupo = useContext(GrupoOcultoCtx)
+  const [visivel, setVisivel] = useState(grupo?.todos ?? false)
+  // o olhinho do grupo vale para todos os valores; depois cada um pode ser mudado sozinho
+  useEffect(() => {
+    if (grupo && grupo.vez > 0) setVisivel(grupo.todos)
+  }, [grupo?.vez]) // eslint-disable-line react-hooks/exhaustive-deps
   const { pode } = useAuth()
   // Sem a permissão de valores, o banco nem entrega os dados: não mostra um R$ 0,00 enganoso
   if (!pode('valores')) return <span className="whitespace-nowrap text-xs font-normal text-gray-400">sem acesso</span>
