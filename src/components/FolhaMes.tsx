@@ -4,16 +4,16 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { salvarNoComputador } from '../lib/arquivos'
 import type { Aquisicao } from '../lib/aquisicoes'
+import { csvCaju, linhasCartao } from '../lib/beneficios'
 import { brl } from '../lib/clt'
 import type { ErroFuncionario } from '../lib/descontoErros'
 import { lerValor } from '../lib/extenso'
-import { emailContabilidade, idRegistroFolha, montarFolha, planilhaFolha, somaFolha, textoHoras, type LinhaFolha, type RegistroFolha } from '../lib/folha'
+import { emailContabilidade, idRegistroFolha, montarFolha, somaFolha, textoHoras, type LinhaFolha, type RegistroFolha } from '../lib/folha'
 import { hojeISO } from '../lib/hoje'
 import type { Justificativa } from '../lib/justificativas'
 import { salvar, useTabela } from '../lib/store'
 import type { Ausencia, CartaoPontoSalvo, DocumentoGuardado, Funcionario } from '../lib/types'
 import { useConfig } from '../pages/Configuracoes'
-import { CartaoBeneficio } from './CartaoBeneficio'
 import { Botao, Cartao, Entrada, Modal, SimNao, Vazio, cx } from './ui'
 
 const paraTexto = (v?: number) => (v ? v.toFixed(2).replace('.', ',') : '')
@@ -67,6 +67,8 @@ export function FolhaMes({ mes, tituloMes, ativos }: { mes: string; tituloMes: s
     [mes, ativos, registros, erros, aquisicoes, ausencias, pontos, marcas, config, hoje, documentos],
   )
   const podeEditar = edita && !erro
+  const cartao = useMemo(() => linhasCartao(ativos, ausencias, pontos, config, mes, marcas), [ativos, ausencias, pontos, config, mes, marcas])
+  const semCpf = cartao.filter((l) => !l.cpf)
 
   async function gravar(acao: () => Promise<void>) {
     setFalha('')
@@ -108,8 +110,8 @@ export function FolhaMes({ mes, tituloMes, ativos }: { mes: string; tituloMes: s
           <Botao variante="secundario" className="px-3 py-1.5" onClick={() => setMostrar(!mostrar)}>
             {mostrar ? <EyeOff size={15} /> : <Eye size={15} />} {mostrar ? 'Esconder valores' : 'Mostrar valores'}
           </Botao>
-          <Botao className="px-3 py-1.5" disabled={!linhas.length} onClick={() => salvarNoComputador(planilhaFolha(linhas, tituloMes), `Folha de pagamento ${mes}.xlsx`)}>
-            <Download size={15} /> Baixar Excel
+          <Botao className="px-3 py-1.5" disabled={!cartao.length} onClick={() => salvarNoComputador(csvCaju(cartao), `CAJU ${mes}.csv`)} title="Planilha do cartão benefício (alimentação, mobilidade e cultura) no padrão do CAJU">
+            <Download size={15} /> Baixar para o CAJU
           </Botao>
         </div>
       </div>
@@ -131,7 +133,7 @@ export function FolhaMes({ mes, tituloMes, ativos }: { mes: string; tituloMes: s
                 <th className="px-2 py-2 text-center font-medium">Vale transporte</th>
                 <th className="px-2 py-2 font-medium">Desc. vale alim.</th>
                 <th className="px-2 py-2 font-medium">Adiantamento</th>
-                <th className="px-2 py-2 text-center font-medium">Horas: descontar?</th>
+                <th className="px-2 py-2 text-center font-medium">Horas: descontar ou pagar?</th>
                 <th className="px-2 py-2 font-medium">Comissão</th>
                 <th className="px-2 py-2 font-medium">Mobilidade</th>
                 <th className="px-2 py-2 font-medium">Cultura</th>
@@ -175,7 +177,16 @@ export function FolhaMes({ mes, tituloMes, ativos }: { mes: string; tituloMes: s
                       ) : (
                         <>
                           <span className={cx('block text-xs', l.horas < 0 ? 'font-medium text-red-700' : 'text-gray-600')}>{textoHoras(l.horas)}</span>
-                          {l.horas < 0 && <SimNao rotulo={`Descontar horas de ${f.nome}`} valor={l.descontarHoras} disabled={!podeEditar} onMudar={(v) => atualizar(f, { descontarHoras: v })} />}
+                          {l.horas < 0 && (
+                            <span className="flex items-center justify-center gap-1 text-xs text-gray-500">
+                              descontar? <SimNao rotulo={`Descontar horas de ${f.nome}`} valor={l.descontarHoras} disabled={!podeEditar} onMudar={(v) => atualizar(f, { descontarHoras: v })} />
+                            </span>
+                          )}
+                          {l.horas > 0 && (
+                            <span className="flex items-center justify-center gap-1 text-xs text-gray-500">
+                              pagar? <SimNao rotulo={`Pagar horas de ${f.nome}`} valor={l.pagarHoras} disabled={!podeEditar} onMudar={(v) => atualizar(f, { pagarHoras: v })} />
+                            </span>
+                          )}
                         </>
                       )}
                     </td>
@@ -212,14 +223,12 @@ export function FolhaMes({ mes, tituloMes, ativos }: { mes: string; tituloMes: s
           </table>
         </div>
       )}
+      {semCpf.length > 0 && <p className="px-4 pt-2 text-xs text-amber-700">Sem CPF no cadastro (a planilha do CAJU sai sem o CPF): {semCpf.map((l) => l.funcionario.nome).join(', ')}</p>}
       <p className="px-4 py-2 text-xs text-gray-500">
         Compras, erros, adiantamento, vale transporte (Sim/Não) e horas ficam à parte e não mudam o salário total, igual à planilha. Para ver Adiantamento e Comissão como campos, clique em Mostrar valores.
       </p>
     </Cartao>
     {vendoEmail && <EmailContabilidade {...emailContabilidade(linhas, tituloMes)} onFechar={() => setVendoEmail(false)} />}
-    <div className="mt-4">
-      <CartaoBeneficio funcionarios={ativos} ausencias={ausencias} pontos={pontos} marcas={marcas} config={config} mes={mes} nomeMes={tituloMes} />
-    </div>
     </>
   )
 }

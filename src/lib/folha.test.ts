@@ -126,3 +126,13 @@ describe('e-mail para a contabilidade', () => {
     expect(corpo).toContain('Sem descontos ou alterações: Outra Pessoa.')
   })
 })
+
+describe('pagar horas', () => {
+  it('horas a mais marcadas para pagar vão para o e-mail e para a planilha', () => {
+    const registros: RegistroFolha[] = [{ id: idRegistroFolha('a', '2026-10'), mes: '2026-10', funcionarioId: 'a', pagarHoras: true }]
+    const pontos = [{ id: 'a-2026-10', funcionarioId: 'a', mes: '2026-10', saldoTotal: 1903, dias: [], saldoAnterior: 0 }] as unknown as CartaoPontoSalvo[]
+    const { linhas } = montarFolha({ ...base, registros, pontos, ativos: [func()] })
+    expect(emailContabilidade(linhas, 'Outubro de 2026').corpo).toContain('- Horas extras a pagar: 31:43')
+    expect(linhasPlanilhaFolha(linhas, 'Outubro de 2026')[3][8]).toBe('PAGAR')
+  })
+})

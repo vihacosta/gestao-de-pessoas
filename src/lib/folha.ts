@@ -20,6 +20,8 @@ export interface RegistroFolha {
   /** Sim/Não mudado só neste mês; vazio = vale o "Usa vale transporte" da ficha */
   recebeVT?: boolean
   descontarHoras?: boolean
+  /** Pagar as horas a mais (saldo positivo) */
+  pagarHoras?: boolean
   comissao?: number
   adiantamento?: number
   obs?: string
@@ -57,6 +59,7 @@ export interface LinhaFolha {
   /** Saldo do cartão ponto em minutos (vazio = sem cartão no mês) */
   horas?: number
   descontarHoras: boolean
+  pagarHoras: boolean
   comissao: number
   mobilidade: number
   cultura: number
@@ -129,6 +132,7 @@ export function montarFolha(args: {
         adiantamento,
         horas: pontos.find((p) => p.funcionarioId === f.id && p.mes === mes)?.saldoTotal,
         descontarHoras: !!r?.descontarHoras,
+        pagarHoras: !!r?.pagarHoras,
         comissao,
         mobilidade,
         cultura,
@@ -154,7 +158,7 @@ const COLUNAS = [
   'DESCONTO VALE ALIMENTAÇÃO',
   'ADIANTAMENTO',
   'HORA FALTA / HORA EXTRA',
-  'DESCONTAR HORAS?',
+  'DESCONTAR / PAGAR HORAS?',
   'COMISSÃO',
   'AUXÍLIO MOBILIDADE',
   'AUXÍLIO CULTURA',
@@ -179,7 +183,7 @@ export function linhasPlanilhaFolha(linhas: LinhaFolha[], tituloMes: string): (s
       l.descontoVA,
       l.adiantamento,
       l.horas === undefined ? '' : textoHoras(l.horas),
-      l.descontarHoras ? 'SIM' : 'NÃO',
+      l.horas !== undefined && l.horas < 0 && l.descontarHoras ? 'DESCONTAR' : l.horas !== undefined && l.horas > 0 && l.pagarHoras ? 'PAGAR' : 'NÃO',
       l.comissao,
       l.mobilidade,
       l.cultura,
@@ -197,7 +201,7 @@ const reais = (v: number) => `R$ ${v.toFixed(2).replace('.', ',').replace(/\B(?=
 
 /**
  * E-mail pronto para a contabilidade com o que muda na folha de cada pessoa:
- * vale transporte, descontos (compras, erros, adiantamento), horas que serão descontadas, comissão e observação.
+ * vale transporte, descontos (compras, erros, adiantamento), horas que serão descontadas ou pagas, comissão e observação.
  */
 export function emailContabilidade(linhas: LinhaFolha[], tituloMes: string) {
   const mes = tituloMes.toLowerCase()
@@ -210,6 +214,7 @@ export function emailContabilidade(linhas: LinhaFolha[], tituloMes: string) {
     if (l.erros) itens.push(`Desconto de erros/quebras: ${reais(l.erros)}`)
     if (l.adiantamento) itens.push(`Adiantamento: ${reais(l.adiantamento)}`)
     if (l.descontarHoras && l.horas !== undefined && l.horas < 0) itens.push(`Horas a descontar: ${textoHoras(-l.horas)}`)
+    if (l.pagarHoras && l.horas !== undefined && l.horas > 0) itens.push(`Horas extras a pagar: ${textoHoras(l.horas)}`)
     if (l.comissao) itens.push(`Comissão: ${reais(l.comissao)}`)
     if (l.obs) itens.push(`Obs.: ${l.obs}`)
     if (itens.length) blocos.push([l.funcionario.nome.toUpperCase(), ...itens.map((i) => `- ${i}`)].join('\n'))

@@ -2,6 +2,7 @@ import { AlertTriangle, Cake, ClipboardCheck, FolderArchive, Gift, Palmtree, Par
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth'
+import { AvisoBancoHoras } from '../components/AvisoBancoHoras'
 import { principaisCelular, useAreasPermitidas } from '../components/Layout'
 import { SeloStatusFerias } from '../components/SolicitarFerias'
 import { Cabecalho, Cartao, Selo, Vazio, Oculto } from '../components/ui'
@@ -87,6 +88,8 @@ export default function Painel() {
           </div>
         </div>
       )}
+
+      {pode('ponto') && <AvisoBancoHoras mesFolha={mesAssinar} funcionarios={todos} pontos={pontos} className="mb-4" />}
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Numero icone={<Users size={16} />} rotulo="Ativos" valor={ativos.length} sub={`${ativos.filter((f) => f.tipo === 'estagio').length} estagiários`} />

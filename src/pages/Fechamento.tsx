@@ -2,6 +2,7 @@ import { AlertTriangle, CheckCircle2, Download, Loader2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth'
+import { AvisoBancoHoras } from '../components/AvisoBancoHoras'
 import { FolhaMes } from '../components/FolhaMes'
 import { SeletorMes } from '../components/SeletorMes'
 import { Botao, Cabecalho, Cartao, Selo, Vazio } from '../components/ui'
@@ -84,6 +85,8 @@ export default function Fechamento() {
           {progresso ? `Preparando ${progresso.feitos} de ${progresso.total}…` : `Baixar pacote (${f.itens.length} ${f.itens.length === 1 ? 'arquivo' : 'arquivos'})`}
         </Botao>
       </div>
+
+      <AvisoBancoHoras mesFolha={mes} funcionarios={ativos} pontos={pontos} className="mb-4" />
 
       {erro && <p className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{erro}</p>}
       {falhas.length > 0 && (

@@ -4,7 +4,6 @@ import { Copy, Paperclip, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth'
-import { CartaoBeneficio } from '../components/CartaoBeneficio'
 import { HistoricoOcorrencias, SeletorTolerancia } from '../components/HistoricoOcorrencias'
 import { SeletorMes } from '../components/SeletorMes'
 import { Botao, Cabecalho, Campo, Cartao, Entrada, Modal, Selecao, Selo, Vazio, cx, Oculto } from '../components/ui'
@@ -258,7 +257,7 @@ function BonusMes({ mes }: { mes: string }) {
         </Cartao>
       </div>
       <p className="mb-4 text-sm text-gray-600">
-        A planilha do CAJU (cartão benefício) agora fica em{' '}
+        A planilha do CAJU (cartão benefício) é baixada em{' '}
         <Link to="/fechamento" className="font-medium text-marca-600 hover:underline">Folha de pagamento</Link>.
       </p>
       <Cartao>
