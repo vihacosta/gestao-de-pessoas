@@ -10,7 +10,7 @@ import { d, iso, salarioEm } from './clt'
 import { folhaDaData, type Aquisicao } from './aquisicoes'
 import { gruposDeErros, type ErroFuncionario } from './descontoErros'
 import { usaValeTransporte } from './documentosPessoais'
-import type { Ausencia, CartaoPontoSalvo, ConfigEmpresa, Funcionario } from './types'
+import type { Ausencia, CartaoPontoSalvo, ConfigEmpresa, DocumentoGuardado, Funcionario } from './types'
 
 /** O que é digitado na folha. Por pessoa: id `${funcionarioId}-${mes}`. */
 export interface RegistroFolha {
@@ -66,6 +66,8 @@ export interface LinhaFolha {
   salarioTotal: number
   /** Compras + erros + adiantamento */
   descontos: number
+  /** O que a ficha diz sobre o vale transporte */
+  vtDaFicha?: boolean
 }
 
 export function montarFolha(args: {
@@ -80,8 +82,10 @@ export function montarFolha(args: {
   marcas: MarcaBanco[]
   config: ConfigEmpresa
   hoje: string
+  /** Documentos guardados: o cartão do VT já enviado conta como "usa", igual na ficha */
+  documentos?: DocumentoGuardado[]
 }) {
-  const { mes, ativos, registros, erros, aquisicoes, ausencias, pontos, marcas, config, hoje } = args
+  const { mes, ativos, registros, erros, aquisicoes, ausencias, pontos, marcas, config, hoje, documentos = [] } = args
   const fim = iso(endOfMonth(d(`${mes}-01`)))
   const cartao = new Map(linhasCartao(ativos, ausencias, pontos, config, mes, marcas).map((l) => [l.funcionario.id, l]))
   // desconto de erro ainda não feito aparece só na folha em aberto, e não nos meses já passados
@@ -103,6 +107,7 @@ export function montarFolha(args: {
       const valorErros = centavos([...pagos, ...pendentes].reduce((s, g) => s + g.desconto, 0))
 
       const salario = salarioEm(f, fim)
+      const vtDaFicha = usaValeTransporte(f, documentos.filter((x) => x.funcionarioId === f.id))
       const alimentacao = c?.alimentacao ?? 0
       const mobilidade = c?.mobilidade ?? 0
       const cultura = c?.cultura ?? 0
@@ -117,8 +122,9 @@ export function montarFolha(args: {
         comprasAtrasadas,
         erros: valorErros,
         errosPendentes: pendentes.length > 0,
-        recebeVT: r?.recebeVT ?? usaValeTransporte(f),
-        vtMudadoNoMes: r?.recebeVT !== undefined && r.recebeVT !== usaValeTransporte(f),
+        recebeVT: r?.recebeVT ?? vtDaFicha,
+        vtDaFicha,
+        vtMudadoNoMes: r?.recebeVT !== undefined && r.recebeVT !== vtDaFicha,
         descontoVA,
         adiantamento,
         horas: pontos.find((p) => p.funcionarioId === f.id && p.mes === mes)?.saldoTotal,

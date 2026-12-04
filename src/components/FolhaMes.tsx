@@ -8,11 +8,10 @@ import { brl } from '../lib/clt'
 import type { ErroFuncionario } from '../lib/descontoErros'
 import { lerValor } from '../lib/extenso'
 import { emailContabilidade, idRegistroFolha, montarFolha, planilhaFolha, somaFolha, textoHoras, type LinhaFolha, type RegistroFolha } from '../lib/folha'
-import { usaValeTransporte } from '../lib/documentosPessoais'
 import { hojeISO } from '../lib/hoje'
 import type { Justificativa } from '../lib/justificativas'
 import { salvar, useTabela } from '../lib/store'
-import type { Ausencia, CartaoPontoSalvo, Funcionario } from '../lib/types'
+import type { Ausencia, CartaoPontoSalvo, DocumentoGuardado, Funcionario } from '../lib/types'
 import { useConfig } from '../pages/Configuracoes'
 import { CartaoBeneficio } from './CartaoBeneficio'
 import { Botao, Cartao, Entrada, Modal, SimNao, Vazio, cx } from './ui'
@@ -57,14 +56,15 @@ export function FolhaMes({ mes, tituloMes, ativos }: { mes: string; tituloMes: s
   const { rows: ausencias } = useTabela<Ausencia>('ausencias')
   const { rows: pontos } = useTabela<CartaoPontoSalvo>('pontos')
   const { rows: marcas } = useTabela<Justificativa>('justificativas')
+  const { rows: documentos } = useTabela<DocumentoGuardado>('documentos')
   const [mostrar, setMostrar] = useState(false)
   const [falha, setFalha] = useState('')
   const [vendoEmail, setVendoEmail] = useState(false)
   const hoje = hojeISO()
 
   const { linhas } = useMemo(
-    () => montarFolha({ mes, ativos, registros, erros, aquisicoes, ausencias, pontos, marcas, config, hoje }),
-    [mes, ativos, registros, erros, aquisicoes, ausencias, pontos, marcas, config, hoje],
+    () => montarFolha({ mes, ativos, registros, erros, aquisicoes, ausencias, pontos, marcas, config, hoje, documentos }),
+    [mes, ativos, registros, erros, aquisicoes, ausencias, pontos, marcas, config, hoje, documentos],
   )
   const podeEditar = edita && !erro
 
@@ -160,7 +160,7 @@ export function FolhaMes({ mes, tituloMes, ativos }: { mes: string; tituloMes: s
                       {l.errosPendentes && <span className="block text-xs text-red-700">a descontar</span>}
                     </td>
                     <td className="whitespace-nowrap px-2 py-1.5 text-center">
-                      <SimNao rotulo={`Vale transporte de ${f.nome}`} valor={l.recebeVT} disabled={!podeEditar} onMudar={(v) => atualizar(f, { recebeVT: v === usaValeTransporte(f) ? undefined : v })} />
+                      <SimNao rotulo={`Vale transporte de ${f.nome}`} valor={l.recebeVT} disabled={!podeEditar} onMudar={(v) => atualizar(f, { recebeVT: v === l.vtDaFicha ? undefined : v })} />
                       {l.recebeVT === undefined ? (
                         <span className="block text-xs text-amber-700">falta na ficha</span>
                       ) : (

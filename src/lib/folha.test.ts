@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Aquisicao } from './aquisicoes'
 import type { ErroFuncionario } from './descontoErros'
 import { emailContabilidade, idRegistroFolha, linhasPlanilhaFolha, montarFolha, somaFolha, textoHoras, type RegistroFolha } from './folha'
-import type { CartaoPontoSalvo, ConfigEmpresa, Funcionario } from './types'
+import type { CartaoPontoSalvo, ConfigEmpresa, DocumentoGuardado, Funcionario } from './types'
 
 const func = (p: Partial<Funcionario> = {}): Funcionario => ({
   id: 'a',
@@ -77,6 +77,10 @@ describe('vale transporte', () => {
     expect(uma({}, func({ usaValeTransporte: true })).recebeVT).toBe(true)
     expect(uma({}, func({ usaValeTransporte: false })).recebeVT).toBe(false)
     expect(uma().recebeVT).toBeUndefined()
+  })
+  it('cartão do VT já enviado conta como Sim, igual na ficha', () => {
+    const documentos = [{ id: 'd', funcionarioId: 'a', categoria: 'pessoal', tipoPessoal: 'vale_transporte' }] as unknown as DocumentoGuardado[]
+    expect(uma({ documentos } as never).recebeVT).toBe(true)
   })
   it('o Sim/Não mudado no mês vale só para aquele mês', () => {
     const r = (v: boolean) => [{ id: idRegistroFolha('a', '2026-10'), mes: '2026-10', funcionarioId: 'a', recebeVT: v }]
