@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Aquisicao } from './aquisicoes'
 import type { ErroFuncionario } from './descontoErros'
-import { diasUteisPadrao, idDiasUteis, idRegistroFolha, linhasPlanilhaFolha, montarFolha, somaFolha, textoHoras, valorValeTransporte, type RegistroFolha } from './folha'
+import { emailContabilidade, idRegistroFolha, linhasPlanilhaFolha, montarFolha, somaFolha, textoHoras, type RegistroFolha } from './folha'
 import type { CartaoPontoSalvo, ConfigEmpresa, Funcionario } from './types'
 
 const func = (p: Partial<Funcionario> = {}): Funcionario => ({
@@ -15,7 +15,7 @@ const func = (p: Partial<Funcionario> = {}): Funcionario => ({
   ...p,
 })
 const config: ConfigEmpresa = { id: 'empresa', valorBonus: 100, bonusLimiteDia: 4, bonusLimiteMes: 4, diasExperiencia: 90, valorAlimentacao: 110 }
-const base = { mes: '2026-10', registros: [] as RegistroFolha[], erros: [] as ErroFuncionario[], aquisicoes: [] as Aquisicao[], ausencias: [], pontos: [] as CartaoPontoSalvo[], marcas: [], config, hoje: '2026-11-21' }
+const base = { mes: '2026-10', registros: [] as RegistroFolha[], erros: [] as ErroFuncionario[], aquisicoes: [] as Aquisicao[], ausencias: [], pontos: [] as unknown as CartaoPontoSalvo[], marcas: [], config, hoje: '2026-11-21' }
 const uma = (extra: Partial<typeof base> = {}, f = func()) => montarFolha({ ...base, ...extra, ativos: [f] }).linhas[0]
 
 describe('folha do mês', () => {
@@ -73,30 +73,15 @@ describe('folha do mês', () => {
 })
 
 describe('vale transporte', () => {
-  const comPasse = func({ passesDia: 2, valorPasse: 6 })
-
-  it('passes × valor × dias úteis', () => {
-    expect(valorValeTransporte(comPasse, 22)).toBe(264)
-    expect(diasUteisPadrao('2026-10')).toBe(22)
-    expect(uma({}, comPasse)).toMatchObject({ recebeVT: true, valeTransporte: 264 })
+  it('vem do "Usa vale transporte" da ficha', () => {
+    expect(uma({}, func({ usaValeTransporte: true })).recebeVT).toBe(true)
+    expect(uma({}, func({ usaValeTransporte: false })).recebeVT).toBe(false)
+    expect(uma().recebeVT).toBeUndefined()
   })
-  it('usa os dias úteis digitados no mês', () => {
-    const registros = [{ id: idDiasUteis('2026-10'), mes: '2026-10', diasUteis: 20 }]
-    expect(uma({ registros }, comPasse).valeTransporte).toBe(240)
-  })
-  it('botão Não zera o valor', () => {
-    const registros = [{ id: idRegistroFolha('a', '2026-10'), mes: '2026-10', funcionarioId: 'a', recebeVT: false }]
-    expect(uma({ registros }, comPasse)).toMatchObject({ recebeVT: false, valeTransporte: 0 })
-  })
-  it('quem marcou Não fica sem vale, mesmo com registro antigo do mês', () => {
-    const registros = [{ id: idRegistroFolha('a', '2026-10'), mes: '2026-10', funcionarioId: 'a', recebeVT: true }]
-    expect(uma({ registros }, func({ usaValeTransporte: false }))).toMatchObject({ usaVT: false, recebeVT: false, valeTransporte: 0 })
-  })
-  it('Sim sem passe cadastrado não calcula valor', () => {
-    expect(uma({}, func({ usaValeTransporte: true }))).toMatchObject({ usaVT: true, temPasse: false, recebeVT: false, valeTransporte: 0 })
-  })
-  it('sem passe cadastrado começa em Não', () => {
-    expect(uma().recebeVT).toBe(false)
+  it('o Sim/Não mudado no mês vale só para aquele mês', () => {
+    const r = (v: boolean) => [{ id: idRegistroFolha('a', '2026-10'), mes: '2026-10', funcionarioId: 'a', recebeVT: v }]
+    expect(uma({ registros: r(true) }, func({ usaValeTransporte: false }))).toMatchObject({ recebeVT: true, vtMudadoNoMes: true })
+    expect(uma({ registros: r(false) }).recebeVT).toBe(false)
   })
 })
 
@@ -106,13 +91,34 @@ describe('horas e planilha', () => {
     expect(textoHoras(1903)).toBe('31:43')
   })
   it('planilha traz colunas, linha e totais', () => {
-    const { linhas, diasUteis } = montarFolha({ ...base, ativos: [func(), func({ id: 'b', nome: 'Outra Pessoa' })] })
+    const { linhas } = montarFolha({ ...base, ativos: [func(), func({ id: 'b', nome: 'Outra Pessoa' })] })
     expect(somaFolha(linhas, 'salario')).toBe(4000)
-    const p = linhasPlanilhaFolha(linhas, 'Outubro de 2026', diasUteis)
-    expect(p[1]).toEqual(['Dias úteis', 22])
-    expect(p[3][0]).toBe('COLABORADOR')
-    expect(p[4][0]).toBe('Outra Pessoa')
+    const p = linhasPlanilhaFolha(linhas, 'Outubro de 2026')
+    expect(p[2][0]).toBe('COLABORADOR')
+    expect(p[3][0]).toBe('Outra Pessoa')
+    expect(p[3][4]).toBe('')
     expect(p[p.length - 1][0]).toBe('TOTAL')
-    expect(p[3].length).toBe(p[4].length)
+    expect(p[2].length).toBe(p[3].length)
+  })
+})
+
+describe('e-mail para a contabilidade', () => {
+  it('lista só o que muda, e as horas só quando forem descontadas', () => {
+    const registros: RegistroFolha[] = [
+      { id: idRegistroFolha('a', '2026-10'), mes: '2026-10', funcionarioId: 'a', recebeVT: true, adiantamento: 200, descontarHoras: true },
+      { id: idRegistroFolha('b', '2026-10'), mes: '2026-10', funcionarioId: 'b', descontarHoras: false },
+    ]
+    const pontos = [
+      { id: 'a-2026-10', funcionarioId: 'a', mes: '2026-10', saldoTotal: -258, dias: [], saldoAnterior: 0 },
+      { id: 'b-2026-10', funcionarioId: 'b', mes: '2026-10', saldoTotal: -60, dias: [], saldoAnterior: 0 },
+    ] as unknown as CartaoPontoSalvo[]
+    const { linhas } = montarFolha({ ...base, registros, pontos, ativos: [func(), func({ id: 'b', nome: 'Outra Pessoa' })] })
+    const { assunto, corpo } = emailContabilidade(linhas, 'Outubro de 2026')
+    expect(assunto).toBe('Folha de pagamento - Outubro de 2026')
+    expect(corpo).toContain('- Vale transporte: SIM')
+    expect(corpo).toContain('- Adiantamento: R$ 200,00')
+    expect(corpo).toContain('- Horas a descontar: 04:18')
+    expect(corpo).not.toContain('01:00')
+    expect(corpo).toContain('Sem descontos ou alterações: Outra Pessoa.')
   })
 })

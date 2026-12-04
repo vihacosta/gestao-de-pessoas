@@ -93,3 +93,13 @@ export function xlsx(linhas: (string | number)[][], aba = 'Planilha1'): Blob {
 }
 
 export const planilhaCartao = (linhas: LinhaCartao[]) => xlsx([[...COLUNAS_CARTAO], ...linhas.map(valoresLinha)])
+
+/** Número no padrão da planilha do CAJU: 110, 87,50 (vírgula só quando há centavos) */
+const numeroCaju = (v: string | number) => (typeof v === 'number' ? (Number.isInteger(v) ? String(v) : v.toFixed(2).replace('.', ',')) : v.replace(/;/g, ' '))
+
+const FIM_DE_LINHA = String.fromCharCode(13, 10)
+
+/** Texto do arquivo .csv para subir no CAJU: separado por ponto e vírgula, uma linha por pessoa */
+export const textoCsvCaju = (linhas: LinhaCartao[]) => [COLUNAS_CARTAO.join(';'), ...linhas.map((l) => valoresLinha(l).map(numeroCaju).join(';'))].join(FIM_DE_LINHA) + FIM_DE_LINHA
+
+export const csvCaju = (linhas: LinhaCartao[]) => new Blob([textoCsvCaju(linhas)], { type: 'text/csv;charset=utf-8' })

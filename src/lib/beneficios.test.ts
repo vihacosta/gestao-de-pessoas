@@ -1,6 +1,6 @@
 import PizZip from 'pizzip'
 import { describe, expect, it } from 'vitest'
-import { linhasCartao, planilhaCartao, textoTabela } from './beneficios'
+import { linhasCartao, planilhaCartao, textoCsvCaju, textoTabela } from './beneficios'
 import type { ConfigEmpresa, Funcionario } from './types'
 
 const cfg: ConfigEmpresa = { id: 'empresa', valorBonus: 100, bonusLimiteDia: 4, bonusLimiteMes: 4, diasExperiencia: 90, valorAlimentacao: 110 }
@@ -36,5 +36,15 @@ describe('planilha do cartão benefício', () => {
     expect(xml).toContain('<c r="A3" t="inlineStr"><is><t xml:space="preserve">BIA EXEMPLO</t></is></c>')
     expect(xml).toContain('<c r="E3"><v>100</v></c>')
     expect(xml).not.toContain('r="C3"') // matrícula em branco
+  })
+})
+
+describe('arquivo do CAJU', () => {
+  it('segue o padrão: ponto e vírgula, colunas vazias e quebra de linha do Windows', () => {
+    const linhas = linhasCartao([f('1', 'Pessoa Teste', { cpf: '111.222.333-44', beneficioCultura: 140 })], [], [], cfg, '2026-10')
+    const texto = textoCsvCaju(linhas)
+    expect(texto.split('\r\n')[0]).toBe('Nome;CPF;Matricula (opcional);Valor Fixo em Auxilio Alimentacao;Mobilidade;Valor Fixo em Mobilidade;Cultura;Valor Fixo em Cultura;Saude;Valor Fixo em Saude')
+    expect(texto.split('\r\n')[1]).toMatch(/^PESSOA TESTE;111\.222\.333-44;;\d+;\d+(,\d\d)?;;140;;;$/)
+    expect(texto.endsWith('\r\n')).toBe(true)
   })
 })

@@ -257,7 +257,10 @@ function BonusMes({ mes }: { mes: string }) {
           <div className="text-2xl font-bold"><Oculto>{brl(total)}</Oculto></div>
         </Cartao>
       </div>
-      <CartaoBeneficio funcionarios={funcionarios} ausencias={ausencias} pontos={pontos} marcas={marcas} config={config} mes={mes} nomeMes={nomeMes(mes)} />
+      <p className="mb-4 text-sm text-gray-600">
+        A planilha do CAJU (cartão benefício) agora fica em{' '}
+        <Link to="/fechamento" className="font-medium text-marca-600 hover:underline">Folha de pagamento</Link>.
+      </p>
       <Cartao>
         <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
           <span className="text-sm text-gray-500">

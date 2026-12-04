@@ -2,7 +2,7 @@ import { Copy, Download } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { salvarNoComputador } from '../lib/arquivos'
-import { linhasCartao, planilhaCartao, textoTabela } from '../lib/beneficios'
+import { csvCaju, linhasCartao, textoTabela } from '../lib/beneficios'
 import type { MarcaBanco } from '../lib/bonus'
 import { brl } from '../lib/clt'
 import type { Ausencia, CartaoPontoSalvo, ConfigEmpresa, Funcionario } from '../lib/types'
@@ -27,16 +27,16 @@ export function CartaoBeneficio(props: { funcionarios: Funcionario[]; ausencias:
     <Cartao className="mb-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-4 py-3">
         <div>
-          <div className="font-semibold">Planilha do cartão benefício</div>
-          <div className="text-xs text-gray-500">Mobilidade = bônus por assiduidade de {nomeMes.toLowerCase()} · mesmo layout da planilha usada hoje</div>
+          <div className="font-semibold">Planilha do CAJU (cartão benefício)</div>
+          <div className="text-xs text-gray-500">Mobilidade = bônus por assiduidade de {nomeMes.toLowerCase()} · no padrão para subir no CAJU</div>
         </div>
         <div className="flex flex-wrap gap-2">
           <OlhoTodos />
           <Botao variante="secundario" className="px-3 py-1" onClick={copiar} disabled={!linhas.length}>
             <Copy size={14} /> {copiado ? 'Copiado!' : 'Copiar tabela'}
           </Botao>
-          <Botao className="px-3 py-1" onClick={() => salvarNoComputador(planilhaCartao(linhas), `Cartao beneficio ${mes}.xlsx`)} disabled={!linhas.length}>
-            <Download size={14} /> Baixar planilha
+          <Botao className="px-3 py-1" onClick={() => salvarNoComputador(csvCaju(linhas), `CAJU ${mes}.csv`)} disabled={!linhas.length}>
+            <Download size={14} /> Baixar para o CAJU
           </Botao>
         </div>
       </div>

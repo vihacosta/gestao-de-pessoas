@@ -1,4 +1,4 @@
-import { Download, Eye, EyeOff } from 'lucide-react'
+import { Copy, Download, Eye, EyeOff, Mail } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth'
@@ -7,13 +7,15 @@ import type { Aquisicao } from '../lib/aquisicoes'
 import { brl } from '../lib/clt'
 import type { ErroFuncionario } from '../lib/descontoErros'
 import { lerValor } from '../lib/extenso'
-import { diasUteisPadrao, idDiasUteis, idRegistroFolha, montarFolha, planilhaFolha, somaFolha, textoHoras, type LinhaFolha, type RegistroFolha } from '../lib/folha'
+import { emailContabilidade, idRegistroFolha, montarFolha, planilhaFolha, somaFolha, textoHoras, type LinhaFolha, type RegistroFolha } from '../lib/folha'
+import { usaValeTransporte } from '../lib/documentosPessoais'
 import { hojeISO } from '../lib/hoje'
 import type { Justificativa } from '../lib/justificativas'
-import { remover, salvar, useTabela } from '../lib/store'
+import { salvar, useTabela } from '../lib/store'
 import type { Ausencia, CartaoPontoSalvo, Funcionario } from '../lib/types'
 import { useConfig } from '../pages/Configuracoes'
-import { Botao, Cartao, Entrada, SimNao, Vazio, cx } from './ui'
+import { CartaoBeneficio } from './CartaoBeneficio'
+import { Botao, Cartao, Entrada, Modal, SimNao, Vazio, cx } from './ui'
 
 const paraTexto = (v?: number) => (v ? v.toFixed(2).replace('.', ',') : '')
 
@@ -48,7 +50,6 @@ function CampoObs({ valor, onSalvar, disabled, rotulo }: { valor: string; onSalv
 export function FolhaMes({ mes, tituloMes, ativos }: { mes: string; tituloMes: string; ativos: Funcionario[] }) {
   const { podeAlterar } = useAuth()
   const edita = podeAlterar('valores')
-  const editaCadastro = podeAlterar('funcionarios')
   const config = useConfig()
   const { rows: registros, erro } = useTabela<RegistroFolha>('folha')
   const { rows: erros } = useTabela<ErroFuncionario>('erros')
@@ -58,9 +59,10 @@ export function FolhaMes({ mes, tituloMes, ativos }: { mes: string; tituloMes: s
   const { rows: marcas } = useTabela<Justificativa>('justificativas')
   const [mostrar, setMostrar] = useState(false)
   const [falha, setFalha] = useState('')
+  const [vendoEmail, setVendoEmail] = useState(false)
   const hoje = hojeISO()
 
-  const { linhas, diasUteis, diasAjustados } = useMemo(
+  const { linhas } = useMemo(
     () => montarFolha({ mes, ativos, registros, erros, aquisicoes, ausencias, pontos, marcas, config, hoje }),
     [mes, ativos, registros, erros, aquisicoes, ausencias, pontos, marcas, config, hoje],
   )
@@ -82,15 +84,6 @@ export function FolhaMes({ mes, tituloMes, ativos }: { mes: string; tituloMes: s
       return salvar<RegistroFolha>('folha', { ...atual, ...mudanca })
     })
 
-  function mudarDias(texto: string) {
-    const n = Math.floor(Number(texto))
-    if (texto === '' || n === diasUteisPadrao(mes)) {
-      if (diasAjustados) gravar(() => remover('folha', idDiasUteis(mes)))
-      return
-    }
-    if (n >= 0 && n <= 31) gravar(() => salvar<RegistroFolha>('folha', { id: idDiasUteis(mes), mes, diasUteis: n }))
-  }
-
   const din = (v: number) => (mostrar ? brl(v) : '•••••')
   const cel = (v: number, destaque = false) => <td className={cx('whitespace-nowrap px-2 py-2 text-right', !v && 'text-gray-400', destaque && 'font-semibold')}>{din(v)}</td>
   const total = (k: Parameters<typeof somaFolha>[1]) => <td className="whitespace-nowrap px-2 py-2 text-right">{din(somaFolha(linhas, k))}</td>
@@ -101,6 +94,7 @@ export function FolhaMes({ mes, tituloMes, ativos }: { mes: string; tituloMes: s
   )
 
   return (
+    <>
     <Cartao className="mt-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-4 py-3">
         <div>
@@ -108,16 +102,13 @@ export function FolhaMes({ mes, tituloMes, ativos }: { mes: string; tituloMes: s
           <p className="text-xs text-gray-500">Salário total = bruto + mobilidade + cultura + alimentação − desconto do vale + comissão, como na planilha.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-2 whitespace-nowrap text-sm text-gray-700" title="Segunda a sexta. Ajuste se houver feriado ou sábado trabalhado.">
-            Dias úteis
-            <span className="block w-20">
-              <Entrada key={`${mes}-${diasUteis}`} type="number" min={0} max={31} disabled={!podeEditar} defaultValue={diasUteis} onBlur={(e) => Number(e.target.value) !== diasUteis && mudarDias(e.target.value)} className="px-2 py-1.5" />
-            </span>
-          </label>
+          <Botao variante="secundario" className="px-3 py-1.5" disabled={!linhas.length} onClick={() => setVendoEmail(true)}>
+            <Mail size={15} /> E-mail para a contabilidade
+          </Botao>
           <Botao variante="secundario" className="px-3 py-1.5" onClick={() => setMostrar(!mostrar)}>
             {mostrar ? <EyeOff size={15} /> : <Eye size={15} />} {mostrar ? 'Esconder valores' : 'Mostrar valores'}
           </Botao>
-          <Botao className="px-3 py-1.5" disabled={!linhas.length} onClick={() => salvarNoComputador(planilhaFolha(linhas, tituloMes, diasUteis), `Folha de pagamento ${mes}.xlsx`)}>
+          <Botao className="px-3 py-1.5" disabled={!linhas.length} onClick={() => salvarNoComputador(planilhaFolha(linhas, tituloMes), `Folha de pagamento ${mes}.xlsx`)}>
             <Download size={15} /> Baixar Excel
           </Botao>
         </div>
@@ -169,21 +160,11 @@ export function FolhaMes({ mes, tituloMes, ativos }: { mes: string; tituloMes: s
                       {l.errosPendentes && <span className="block text-xs text-red-700">a descontar</span>}
                     </td>
                     <td className="whitespace-nowrap px-2 py-1.5 text-center">
-                      {l.usaVT === false ? (
-                        <span className="text-xs text-gray-400">Não usa</span>
-                      ) : !l.temPasse ? (
-                        editaCadastro ? (
-                          <Link to={`/funcionarios/${f.id}/editar`} className="text-xs text-amber-700 underline">
-                            {l.usaVT ? 'cadastrar passe' : 'definir'}
-                          </Link>
-                        ) : (
-                          <span className="text-xs text-gray-400">{l.usaVT ? 'sem passe' : 'não definido'}</span>
-                        )
+                      <SimNao rotulo={`Vale transporte de ${f.nome}`} valor={l.recebeVT} disabled={!podeEditar} onMudar={(v) => atualizar(f, { recebeVT: v === usaValeTransporte(f) ? undefined : v })} />
+                      {l.recebeVT === undefined ? (
+                        <span className="block text-xs text-amber-700">falta na ficha</span>
                       ) : (
-                        <>
-                          <SimNao rotulo={`Vale transporte de ${f.nome}`} valor={l.recebeVT} disabled={!podeEditar} onMudar={(v) => atualizar(f, { recebeVT: v })} />
-                          {l.recebeVT && <span className="block text-xs text-gray-600">{din(l.valeTransporte)}</span>}
-                        </>
+                        l.vtMudadoNoMes && <span className="block text-xs text-amber-700" title="Diferente da ficha. Clique no outro botão para voltar.">só neste mês</span>
                       )}
                     </td>
                     {cel(l.descontoVA)}
@@ -216,7 +197,7 @@ export function FolhaMes({ mes, tituloMes, ativos }: { mes: string; tituloMes: s
                 {total('salario')}
                 {total('compras')}
                 {total('erros')}
-                <td className="whitespace-nowrap px-2 py-2 text-center">{din(somaFolha(linhas, 'valeTransporte'))}</td>
+                <td className="whitespace-nowrap px-2 py-2 text-center text-xs font-normal text-gray-600">{linhas.filter((l) => l.recebeVT).length} sim</td>
                 {total('descontoVA')}
                 {total('adiantamento')}
                 <td />
@@ -232,8 +213,46 @@ export function FolhaMes({ mes, tituloMes, ativos }: { mes: string; tituloMes: s
         </div>
       )}
       <p className="px-4 py-2 text-xs text-gray-500">
-        Compras, erros, adiantamento, vale transporte e horas ficam à parte e não mudam o salário total, igual à planilha. Para ver Adiantamento e Comissão como campos, clique em Mostrar valores.
+        Compras, erros, adiantamento, vale transporte (Sim/Não) e horas ficam à parte e não mudam o salário total, igual à planilha. Para ver Adiantamento e Comissão como campos, clique em Mostrar valores.
       </p>
     </Cartao>
+    {vendoEmail && <EmailContabilidade {...emailContabilidade(linhas, tituloMes)} onFechar={() => setVendoEmail(false)} />}
+    <div className="mt-4">
+      <CartaoBeneficio funcionarios={ativos} ausencias={ausencias} pontos={pontos} marcas={marcas} config={config} mes={mes} nomeMes={tituloMes} />
+    </div>
+    </>
+  )
+}
+
+/** Mostra o e-mail pronto para copiar ou abrir no programa de e-mail */
+function EmailContabilidade({ assunto, corpo, onFechar }: { assunto: string; corpo: string; onFechar: () => void }) {
+  const [copiado, setCopiado] = useState('')
+  function copiar(texto: string, qual: string) {
+    navigator.clipboard.writeText(texto)
+    setCopiado(qual)
+    setTimeout(() => setCopiado(''), 2000)
+  }
+  return (
+    <Modal titulo="E-mail para a contabilidade" aberto onFechar={onFechar} largura="max-w-2xl">
+      <div className="space-y-3 p-5 text-sm">
+        <div className="flex items-center gap-2">
+          <span className="text-gray-500">Assunto:</span>
+          <span className="mr-auto font-medium">{assunto}</span>
+          <Botao variante="fantasma" className="px-2 py-1" onClick={() => copiar(assunto, 'assunto')}>
+            <Copy size={14} /> {copiado === 'assunto' ? 'Copiado!' : 'Copiar'}
+          </Botao>
+        </div>
+        <textarea readOnly value={corpo} rows={16} className="w-full rounded-lg border border-gray-300 bg-gray-50 p-3 font-mono text-xs" aria-label="Texto do e-mail" />
+        <p className="text-xs text-gray-500">Confira os valores antes de enviar. Lembre de anexar o pacote baixado na folha de pagamento.</p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Botao variante="secundario" onClick={() => (window.location.href = `mailto:?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`)}>
+            <Mail size={15} /> Abrir no e-mail
+          </Botao>
+          <Botao onClick={() => copiar(corpo, 'corpo')}>
+            <Copy size={15} /> {copiado === 'corpo' ? 'Copiado!' : 'Copiar texto'}
+          </Botao>
+        </div>
+      </div>
+    </Modal>
   )
 }
